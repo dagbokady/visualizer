@@ -4,14 +4,14 @@ import { ExternalLink, Plus, Trash2, WandSparkles } from 'lucide-react'
 import AutoFrame from './AutoFrame'
 import { flowThrough, touched } from './flow'
 import Header, { Menu } from './Header'
-import { tidy } from './layout'
+import { splitBases, tidy, type Base } from './layout'
 import EdgeDots from './EdgeDots'
 import IsoScene, { type IsoItem } from './IsoScene'
 import { CURRENCIES, CYCLES, KINDS, daysUntil, dueDate, dueLabel, formatDate, isoDay, money, monthlyLabel, nextRenewal, safeUrl, type Cycle, type Currency, type Kind, type Project, type Service } from './model'
 import ServiceIcon from './ServiceIcon'
 import ViewToggle, { useViewMode } from './ViewToggle'
 
-const PROVIDERS = ['Vercel', 'Netlify', 'Render', 'Railway', 'Fly.io', 'Cloudflare', 'Neon', 'Supabase', 'Firebase', 'MongoDB Atlas', 'AWS', 'Google Cloud', 'Azure', 'DigitalOcean', 'Hetzner', 'OVHcloud', 'Hostinger', 'Namecheap', 'Contabo', 'Anthropic', 'OpenAI', 'Resend', 'Brevo', 'Mailjet', 'Stripe']
+const PROVIDERS = ['Vercel', 'Netlify', 'Render', 'Railway', 'Fly.io', 'Cloudflare', 'Neon', 'Supabase', 'Firebase', 'MongoDB Atlas', 'AWS', 'Google Cloud', 'Azure', 'Oracle Cloud', 'DigitalOcean', 'Scaleway', 'Alibaba Cloud', 'Akamai (Linode)', 'Vultr', 'Hetzner', 'OVHcloud', 'Hostinger', 'Namecheap', 'Contabo', 'Anthropic', 'OpenAI', 'Resend', 'Brevo', 'Mailjet', 'Stripe']
 
 type ServiceNode = Node<{ service: Service; today: string }, 'service'>
 
@@ -36,7 +36,22 @@ function ServiceCard({ data: { service: s, today }, selected }: NodeProps<Servic
 }
 export type ZoneNode = Node<{ provider: string }, 'zone'>
 export const ZoneCard = ({ data }: NodeProps<ZoneNode>) => <div className="zone"><ServiceIcon provider={data.provider} kind="Autre" size={18} />{data.provider}</div>
-const nodeTypes = { service: ServiceCard, zone: ZoneCard }
+export type BaseNode = Node<{ provider: string; domains: { id: string; title: string; detail: string }[]; selected: string | null; onPick(id: string): void }, 'base'>
+/** Le grand cadre d'un vendeur de domaines : toute l'architecture repose dessus. */
+export const BaseCard = ({ data }: NodeProps<BaseNode>) => (
+  <div className="zone base"><ServiceIcon provider={data.provider} kind="Domaine" size={20} />{data.provider || 'Domaine'}
+    {data.domains.map((d) => <button key={d.id} className="nodrag nopan" aria-pressed={d.id === data.selected} onClick={() => data.onPick(d.id)}><b>{d.title}</b> {d.detail}</button>)}
+  </div>
+)
+/** Chaque cadre entoure le précédent. */
+export const baseNode = (b: Base, i: number, box: { x0: number; y0: number; x1: number; y1: number }, data: Omit<BaseNode['data'], 'provider'>): BaseNode => {
+  // L'en-tête doit tenir dans le cadre, même autour d'un seul bloc.
+  const sizes = data.domains.map((d) => (d.title.length + d.detail.length) * 7 + 40), pad = 32 + i * 32
+  const width = Math.max(box.x1 - box.x0 + pad * 2, Math.max(...sizes) + 40), rows = Math.ceil((b.provider.length * 9 + 70 + sizes.reduce((t, w) => t + w, 0)) / (width - 40))
+  const head = (22 + rows * 40) * (i + 1)
+  return { id: `base:${b.key}`, type: 'base', position: { x: (box.x0 + box.x1 - width) / 2, y: box.y0 - pad - head + 32 }, width, height: box.y1 - box.y0 + pad * 2 + head - 32, zIndex: -2 - i, draggable: false, selectable: false, focusable: false, data: { provider: b.provider, ...data } }
+}
+const nodeTypes = { service: ServiceCard, zone: ZoneCard, base: BaseCard }
 
 /** Cases de la vue 2D : seulement si aucun autre bloc ne se trouve dans le rectangle. */
 function zonesOf(services: Service[]): ZoneNode[] {
@@ -60,25 +75,30 @@ interface Props {
 
 export default function ProjectView({ project, onBack, onDelete, onChange, onRemove }: Props) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [nodes, setNodes, onNodesChange] = useNodesState<ServiceNode | ZoneNode>([])
+  const [nodes, setNodes, onNodesChange] = useNodesState<ServiceNode | ZoneNode | BaseNode>([])
   const [mode, setMode] = useViewMode()
   const canvas = useRef<HTMLDivElement>(null)
   const today = isoDay(new Date())
   const selected = project.services.find((s) => s.id === selectedId)
   const site = safeUrl(project.url)
 
-  const live = project.links
-  const flow = useMemo(() => (selectedId ? flowThrough(selectedId, live) : null), [selectedId, live])
+  const { bases, rest } = useMemo(() => splitBases(project.services), [project.services])
+  const live = useMemo(() => { const on = new Set(rest.map((s) => s.id)); return project.links.filter((l) => on.has(l.from) && on.has(l.to)) }, [project.links, rest])
+  const inBase = bases.some((b) => b.ids.includes(selectedId ?? ''))
+  const flow = useMemo(() => (selectedId && !inBase ? flowThrough(selectedId, live) : null), [selectedId, live, inBase])
   const lit = useMemo(() => (selectedId && flow ? touched(selectedId, live, flow) : null), [selectedId, live, flow])
 
   // On garde le nœud existant : il porte les dimensions mesurées par React Flow.
   useEffect(() => {
-    setNodes((old) => [...zonesOf(project.services).map((z) => ({ ...z, hidden: !!lit && !project.services.some((s) => lit.has(s.id) && `zone:${s.provider.trim().toLowerCase()}` === z.id) })), ...project.services.map((service): ServiceNode => ({
+    const xs = rest.map((s) => s.x), ys = rest.map((s) => s.y)
+    const box = { x0: Math.min(...xs) - 16, x1: Math.max(...xs) + 246, y0: Math.min(...ys) - 40, y1: Math.max(...ys) + 156 }
+    const domains = (b: Base) => b.ids.map((id) => project.services.find((s) => s.id === id)!).map((s) => ({ id: s.id, title: s.name || 'Sans nom', detail: priceLabel(s) + (dueDate(s) ? `, ${s.cycle === 'free' ? 'jusqu’au' : 'le'} ${formatDate(dueDate(s))}` : '') }))
+    setNodes((old) => [...bases.map((b, i) => baseNode(b, i, box, { domains: domains(b), selected: selectedId, onPick: setSelectedId })), ...zonesOf(rest).map((z) => ({ ...z, hidden: !!lit && !project.services.some((s) => lit.has(s.id) && `zone:${s.provider.trim().toLowerCase()}` === z.id) })), ...rest.map((service): ServiceNode => ({
       ...(old.find((n) => n.id === service.id) as ServiceNode | undefined),
       id: service.id, type: 'service' as const, position: { x: service.x, y: service.y },
       selected: service.id === selectedId, hidden: !!lit && !lit.has(service.id), data: { service, today },
     }))])
-  }, [project.services, selectedId, lit, today, setNodes])
+  }, [project.services, bases, rest, selectedId, lit, today, setNodes])
 
   const edges = useMemo<Edge[]>(() => {
     const spot = new Map(project.services.map((s) => [s.id, s]))

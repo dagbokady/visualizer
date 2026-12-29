@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { layout, tidy } from './layout'
+import { layout, splitBases, tidy } from './layout'
 
 const size = { cellX: 200, cellY: 200, gapX: 100, gapY: 50, pad: 20 }
 const L = (from: string, to: string) => ({ id: from + to, from, to })
@@ -30,4 +30,19 @@ it('garde ensemble les blocs d’un même projet dans la zone d’un hébergeur'
   expect(at('a1').y).toBeLessThan(at('a2').y)
   expect(at('a2').y).toBeLessThan(at('b1').y)
   expect(r.zones.map((z) => z.key)).toEqual(['vercel', 'render'])
+})
+it('range en carré les blocs sans lien et aligne les blocs reliés', () => {
+  const many = [{ id: 'f', group: 'Vercel', lane: 'a' }, ...Array.from({ length: 9 }, (_, i) => ({ id: `s${i}`, group: 'Vercel', lane: `${i}` })), { id: 'b', group: 'Render', lane: 'a' }]
+  const r = layout(many, [L('f', 'b')], { ...size, solo: true }), z = r.zones.find((z) => z.key === 'vercel')!
+  expect((z.y1 - z.y0) / size.cellY).toBeLessThan(4)
+  expect(r.at.get('f')!.y).toBe(r.at.get('b')!.y)
+  for (let i = 0; i < 9; i++) expect(r.at.get(`s${i}`)!.x).toBeLessThan(r.at.get('f')!.x)
+  expect(new Set([...r.at.values()].map((p) => `${p.x},${p.y}`)).size).toBe(11)
+})
+it('fait d’un vendeur de domaines un cadre, sauf s’il héberge aussi un bloc', () => {
+  const site = { id: 's', provider: 'Vercel', kind: 'Site web' }, nc = { id: 'd', provider: 'NameCheap', kind: 'Domaine' }, vd = { id: 'v', provider: 'vercel', kind: 'Domaine' }
+  const r = splitBases([site, nc, vd])
+  expect(r.bases).toEqual([{ key: 'namecheap', provider: 'NameCheap', ids: ['d'] }])
+  expect(r.rest).toEqual([site, vd])
+  expect(splitBases([nc])).toEqual({ bases: [], rest: [nc] })
 })

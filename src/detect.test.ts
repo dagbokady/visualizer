@@ -71,4 +71,18 @@ describe('détection', () => {
     expect(detect(repo({ files: { 'package.json': '{' } })).findings).toEqual([])
     expect(get(detect(repo({ files: { 'requirements.txt': 'fastapi==0.1\npsycopg2-binary>=2\n' } })), 'part:')?.kind).toBe('API')
   })
+  it('trouve les clouds, jamais Docker ni Kubernetes', () => {
+    const wf = (t: string) => detect(repo({ files: { 'package.json': pkg('express'), '.github/workflows/deploy.yml': t }, paths: ['Dockerfile', 'docker-compose.yml', 'k8s/deployment.yaml', 'package.json'] }))
+    const host = (t: string) => get(wf(t), 'part:')?.provider
+    expect(host('run: docker push x && kubectl apply -f k8s && helm upgrade x')).toBe('')
+    expect(wf('run: kubectl apply -f k8s').findings).toHaveLength(1)
+    expect(host('run: aws ecs update-service --cluster x')).toBe('AWS')
+    expect(host('uses: google-github-actions/deploy-cloudrun@v2')).toBe('Google Cloud')
+    expect(host('uses: azure/webapps-deploy@v3')).toBe('Azure')
+    expect(host('uses: oracle-actions/configure-kubectl-oke@v1')).toBe('Oracle Cloud')
+    expect(host('# aws ecs update-service')).toBe('')
+    const tf = detect(repo({ files: { 'web/package.json': pkg('next'), 'infra/main.tf': 'provider "oci" {}\nprovider "kubernetes" {}\nprovider "docker" {}' }, paths: ['web/vercel.json', 'web/package.json'] }))
+    expect(tf.findings.map((f) => [f.kind, f.provider])).toEqual([['Site web', 'Vercel'], ['Serveur', 'Oracle Cloud']])
+    expect(get(detect(repo({ homepage: 'https://x.eu-west-1.elasticbeanstalk.com' })), 'domain')).toBeUndefined()
+  })
 })

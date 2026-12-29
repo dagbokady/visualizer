@@ -54,31 +54,73 @@ export function layout(nodes: { id: string; group: string; /** Dans une zone, le
   /** Les projets l'un sous l'autre, dans une seule colonne : aucun lien ne passe sous le bloc d'à côté. */
   const laned = (k: string) => members.get(k)!.some((id) => laneOf.get(id) !== undefined)
   const lanes = [...new Set(nodes.map((n) => n.lane))]
-  const shape = (k: string) => { const n = members.get(k)!.length, cols = n > 3 && !laned(k) ? 2 : 1, p = zoned(k) ? size.pad : 0; return { cols, p, w: cols * size.cellX + p * 2, h: Math.ceil(n / cols) * size.cellY + p * 2 } }
+  const linked = new Set(known.flatMap((l) => [l.from, l.to])), enters = new Set(outer.map((l) => l.to)), leaves = new Set(outer.map((l) => l.from))
+  /** Les blocs reliés restent en colonne du côté des liens ; les autres se rangent en carré à côté, là où rien ne passe. */
+  const shape = (k: string) => {
+    const ids = members.get(k)!, p = zoned(k) ? size.pad : 0
+    const apart = ids.length > 3 && !(enters.has(k) && leaves.has(k)) ? ids.filter((i) => !linked.has(i)) : []
+    const n = ids.length - apart.length, cols = n > 3 && !laned(k) ? 2 : Math.min(n, 1)
+    const rows = Math.max(Math.ceil(n / (cols || 1)), Math.ceil(Math.sqrt(apart.length))), extra = Math.ceil(apart.length / rows)
+    return { cols, extra, rows, apart: new Set(apart), left: !enters.has(k), p, w: (cols + extra) * size.cellX + p * 2, h: rows * size.cellY + p * 2 }
+  }
   let x = 0
   for (const column of columns) {
     const pull = (k: string) => { const from = known.filter((l) => keyOf.get(l.to) === k && keyOf.get(l.from) !== k && at.has(l.from)).map((l) => at.get(l.from)!.y); return from.length ? from.reduce((a, b) => a + b, 0) / from.length : 0 }
     const sorted = column.map((k, i) => ({ k, i, y: pull(k) })).sort((a, b) => a.y - b.y || a.i - b.i).map((c) => c.k)
     const width = Math.max(...sorted.map((k) => shape(k).w))
+    const start = at.size
     let y = -(sorted.reduce((s, k) => s + shape(k).h, 0) + size.gapY * (sorted.length - 1)) / 2
     for (const k of sorted) {
       const s = shape(k), x0 = x + (width - s.w) / 2
       const inside = ranks(members.get(k)!, known.filter((l) => keyOf.get(l.from) === k && keyOf.get(l.to) === k))
       const ids = [...members.get(k)!].sort((a, b) => (laned(k) ? lanes.indexOf(laneOf.get(a)) - lanes.indexOf(laneOf.get(b)) : 0) || inside.get(a)! - inside.get(b)!)
-      ids.forEach((id, i) => at.set(id, { x: x0 + s.p + ((i % s.cols) + 0.5) * size.cellX, y: y + s.p + (Math.floor(i / s.cols) + 0.5) * size.cellY }))
+      const put = (list: string[], cols: number, from: number) => {
+        const gap = (s.rows - Math.ceil(list.length / (cols || 1))) / 2
+        list.forEach((id, i) => at.set(id, { x: x0 + s.p + (from + (i % cols) + 0.5) * size.cellX, y: y + s.p + (gap + Math.floor(i / cols) + 0.5) * size.cellY }))
+      }
+      put(ids.filter((i) => !s.apart.has(i)), s.cols, s.left ? s.extra : 0)
+      put(ids.filter((i) => s.apart.has(i)), s.extra, s.left ? 0 : s.cols)
       const zone = { key: k, ids, x0, y0: y, x1: x0 + s.w, y1: y + s.h }
       for (const id of ids) zoneOf.set(id, zone)
       if (zoned(k)) zones.push(zone)
       y += s.h + size.gapY
+    }
+    // Un bloc d'arrivée se met juste en face de son départ : un lien droit au lieu d'un petit décrochage.
+    const mine = new Set([...at.keys()].slice(start))
+    const shifts = known.filter((l) => mine.has(l.to) && at.has(l.from) && !mine.has(l.from)).map((l) => at.get(l.from)!.y - at.get(l.to)!.y)
+    if (shifts.length) {
+      const dy = shifts.reduce((a, b) => (Math.abs(b) < Math.abs(a) ? b : a))
+      for (const id of mine) at.get(id)!.y += dy
+      for (const z of new Set([...mine].map((id) => zoneOf.get(id)!))) { z.y0 += dy; z.y1 += dy }
     }
     x += width + size.gapX
   }
   return { at, zones, zoneOf }
 }
 
+export interface Base { key: string; provider: string; ids: string[] }
+/**
+ * Un vendeur qui ne fournit que des domaines n'héberge rien : au lieu d'un bloc isolé, il devient
+ * un grand cadre sous toute l'architecture. Il faut au moins un autre bloc à entourer.
+ */
+export function splitBases<T extends { id: string; provider: string; kind?: string }>(items: T[]): { bases: Base[]; rest: T[] } {
+  const norm = (s: string) => s.trim().toLowerCase()
+  const hosts = new Set(items.filter((i) => i.kind !== 'Domaine').map((i) => norm(i.provider)).filter(Boolean))
+  const under = items.filter((i) => i.kind === 'Domaine' && !hosts.has(norm(i.provider)))
+  if (under.length === items.length) return { bases: [], rest: items }
+  const bases = new Map<string, Base>()
+  for (const i of under) { const k = norm(i.provider), b = bases.get(k) ?? { key: k, provider: i.provider.trim(), ids: [] }; b.ids.push(i.id); bases.set(k, b) }
+  return { bases: [...bases.values()], rest: items.filter((i) => !under.includes(i)) }
+}
+/** Le rectangle qui contient tout le schéma. */
+export function around(plan: Layout) {
+  const z = [...plan.zoneOf.values()]
+  return { x0: Math.min(...z.map((a) => a.x0)), y0: Math.min(...z.map((a) => a.y0)), x1: Math.max(...z.map((a) => a.x1)), y1: Math.max(...z.map((a) => a.y1)) }
+}
+
 export const FLAT: LayoutSize = { cellX: 260, cellY: 165, gapX: 90, gapY: 45, pad: 16 }
 /** Range les blocs de la vue 2D (x et y y désignent le coin haut gauche des cartes). */
-export function tidy<T extends { id: string; provider: string; x: number; y: number }>(services: T[], links: FlowLink[]): T[] {
-  const { at } = layout(services.map((s) => ({ id: s.id, group: s.provider })), links, FLAT)
-  return services.map((s) => ({ ...s, x: Math.round(at.get(s.id)!.x - 115), y: Math.round(at.get(s.id)!.y - 66) }))
+export function tidy<T extends { id: string; provider: string; kind?: string; x: number; y: number }>(services: T[], links: FlowLink[]): T[] {
+  const { at } = layout(splitBases(services).rest.map((s) => ({ id: s.id, group: s.provider })), links, FLAT)
+  return services.map((s) => { const p = at.get(s.id); return p ? { ...s, x: Math.round(p.x - 115), y: Math.round(p.y - 66) } : s })
 }

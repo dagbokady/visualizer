@@ -7,6 +7,8 @@ import Header, { Menu } from './Header'
 import Overview from './Overview'
 import ProjectView from './ProjectView'
 import ServiceIcon from './ServiceIcon'
+import { exampleProject } from './example'
+import { ON_SITE, SOURCE_CODE } from './site'
 import { serialize, useProjects } from './store'
 
 const currentId = () => decodeURIComponent(location.hash.replace(/^#\/?/, ''))
@@ -124,6 +126,7 @@ function Home({ store, setNotice }: { store: ReturnType<typeof useProjects>; set
           <input aria-label="Nom du projet" placeholder="Nom du projet" value={name} onChange={(e) => setName(e.target.value)} />
           <button className="primary" disabled={!name.trim()}>Ajouter le projet</button>
           <button type="button" onClick={() => setGithub(true)}>Importer depuis GitHub</button>
+          {!projects.length && <button type="button" onClick={() => { const p = exampleProject(); store.change((all) => [...all, p]); open(p.id) }}>Voir un exemple</button>}
         </form>
         <ul className="projects">
           {projects.map((p) => {
@@ -141,6 +144,15 @@ function Home({ store, setNotice }: { store: ReturnType<typeof useProjects>; set
       </section>
       {connect && <ConnectDialog onGithub={() => { setConnect(false); setGithub(true) }} projects={projects} onClose={() => setConnect(false)} onApply={(next, n) => { store.changeWithUndo(`${n} élément${n > 1 ? 's' : ''} mis à jour`, () => next); setConnect(false) }} />}
       {github && <GitHubDialog projects={projects} onClose={() => setGithub(false)} onCreate={(p) => { if (projects.some((x) => x.id === p.id)) store.changeWithUndo(`« ${p.name} » complété`, (all) => all.map((x) => (x.id === p.id ? p : x))); else store.change((all) => [...all, p]); setGithub(false); open(p.id) }} />}
+      {ON_SITE && (
+        <footer className="about">
+          <details><summary>Confidentialité</summary>
+            <p>Tes projets et tes clés restent dans ce navigateur : ce site n’a ni compte, ni base de données, ni mesure d’audience. Une clé part uniquement vers le service concerné, GitHub ou Vercel. Le nom d’un domaine est envoyé aux registres publics pour lire sa date d’expiration.</p>
+            <p>L’hébergeur du site reçoit, comme pour toute page web, ton adresse IP. Pour tout effacer, supprime les données de ce site dans ton navigateur. Pense à exporter tes projets avant.</p>
+          </details>
+          <a href={SOURCE_CODE} target="_blank" rel="noreferrer">Code source et version à lancer chez toi</a>
+        </footer>
+      )}
     </main>
     </>
   )

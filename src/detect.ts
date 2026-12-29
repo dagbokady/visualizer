@@ -30,11 +30,23 @@ const IGNORED = /(^|\/)(node_modules|vendor|dist|build|\.next|examples?|fixtures
 const HOST_FILES: [RegExp, string][] = [
   [/^vercel\.json$/, 'Vercel'], [/^netlify\.toml$/, 'Netlify'], [/^render\.ya?ml$/, 'Render'], [/^fly\.toml$/, 'Fly.io'],
   [/^railway\.(json|toml)$/, 'Railway'], [/^wrangler\.(toml|jsonc?)$/, 'Cloudflare'], [/^firebase\.json$/, 'Firebase'], [/^amplify\.ya?ml$/, 'AWS Amplify'],
+  [/^(appspec\.ya?ml|apprunner\.yaml|samconfig\.toml|cdk\.json|Dockerrun\.aws\.json)$/, 'AWS'], [/^\.gcloudignore$/, 'Google Cloud'], [/^staticwebapp\.config\.json$/, 'Azure'],
 ]
 const HOST_URLS: [RegExp, string][] = [
   [/\.vercel\.app$/, 'Vercel'], [/\.netlify\.app$/, 'Netlify'], [/\.onrender\.com$/, 'Render'], [/\.railway\.app$/, 'Railway'], [/\.fly\.dev$/, 'Fly.io'],
   [/\.(pages|workers)\.dev$/, 'Cloudflare'], [/\.(web\.app|firebaseapp\.com)$/, 'Firebase'], [/\.github\.io$/, 'GitHub Pages'], [/\.herokuapp\.com$/, 'Heroku'],
+  [/\.(amazonaws\.com|amplifyapp\.com|awsapprunner\.com|elasticbeanstalk\.com|cloudfront\.net)$/, 'AWS'], [/\.(run\.app|appspot\.com|cloudfunctions\.net)$/, 'Google Cloud'],
+  [/\.(azurewebsites\.net|azurestaticapps\.net|azurecontainerapps\.io|cloudapp\.azure\.com)$/, 'Azure'], [/\.(oraclecloud\.com|oraclecloudapps\.com|customer-oci\.com)$/, 'Oracle Cloud'], [/\.ondigitalocean\.app$/, 'DigitalOcean'],
 ]
+/** Commandes qui déploient vraiment. Docker et Kubernetes sont des outils : seul le cloud qui les fait tourner compte. */
+const CLOUD_STEPS: [RegExp, string][] = [
+  [/aws-actions\/(amazon-ecs-deploy|aws-cloudformation-github-deploy|aws-lambda-deploy)|\baws (s3 (sync|cp)|ecs update-service|lambda update-function|elasticbeanstalk|cloudformation deploy|eks update-kubeconfig)|\b(sam|cdk) deploy\b/, 'AWS'],
+  [/google-github-actions\/(deploy-|get-gke-credentials)|\bgcloud (beta )?(run|app|functions) deploy\b/, 'Google Cloud'],
+  [/azure\/(webapps-deploy|static-web-apps-deploy|container-apps-deploy-action|functions-action|aks-set-context)|\baz (webapp|containerapp|functionapp) (up|update|deploy|deployment)\b/i, 'Azure'],
+  [/oracle-actions\/(configure-kubectl-oke|run-oci-cli-command)|\boci (compute|ce|container-instances|fn|os) /, 'Oracle Cloud'],
+  [/digitalocean\/app_action|\bdoctl (apps|kubernetes|compute)\b/, 'DigitalOcean'],
+]
+const TERRAFORM: Record<string, string> = { aws: 'AWS', google: 'Google Cloud', azurerm: 'Azure', oci: 'Oracle Cloud', digitalocean: 'DigitalOcean', hcloud: 'Hetzner', ovh: 'OVHcloud', scaleway: 'Scaleway', alicloud: 'Alibaba Cloud', linode: 'Akamai (Linode)', vultr: 'Vultr' }
 const CREATORS: [RegExp, string][] = [
   [/^vercel/i, 'Vercel'], [/^netlify/i, 'Netlify'], [/^render/i, 'Render'], [/^railway/i, 'Railway'], [/^cloudflare/i, 'Cloudflare'],
 ]
@@ -54,6 +66,11 @@ const RULES: Rule[] = [
   { key: 'cloudinary', name: 'Images', kind: 'Stockage', provider: 'Cloudinary', dep: /^(cloudinary|next-cloudinary)$/, env: /CLOUDINARY_/ },
   { key: 'blob', name: 'Fichiers', kind: 'Stockage', provider: 'Vercel', dep: /^@vercel\/blob$/, env: /^BLOB_READ_WRITE_TOKEN$/ },
   { key: 's3', name: 'Fichiers (compatible S3)', kind: 'Stockage', provider: '', dep: /^(@aws-sdk\/client-s3|boto3)$/, env: /^(S3|R2)_/ },
+  { key: 'azure-blob', name: 'Fichiers', kind: 'Stockage', provider: 'Azure', dep: /^(@azure\/storage-blob|azure-storage-blob)$/, env: /^AZURE_STORAGE_/ },
+  { key: 'gcs', name: 'Fichiers', kind: 'Stockage', provider: 'Google Cloud', dep: /^(@google-cloud\/storage|google-cloud-storage)$/, env: /^GCS_/ },
+  { key: 'oci-storage', name: 'Fichiers', kind: 'Stockage', provider: 'Oracle Cloud', dep: /^oci-objectstorage$/, env: /^OCI_(BUCKET|NAMESPACE|STORAGE)/ },
+  { key: 'dynamo', name: 'Base DynamoDB', kind: 'Base de données', provider: 'AWS', dep: /^@aws-sdk\/(client|lib)-dynamodb$/, env: /^DYNAMODB_/ },
+  { key: 'ses', name: 'E-mails', kind: 'E-mail', provider: 'AWS', dep: /^@aws-sdk\/client-ses(v2)?$/, env: /^(AWS_)?SES_/ },
   { key: 'resend', name: 'E-mails', kind: 'E-mail', provider: 'Resend', dep: /^resend$/, env: /^RESEND_/ },
   { key: 'sendgrid', name: 'E-mails', kind: 'E-mail', provider: 'SendGrid', dep: /^(@sendgrid\/mail|sendgrid)$/, env: /^SENDGRID_/ },
   { key: 'smtp', name: 'E-mails (SMTP)', kind: 'E-mail', provider: '', dep: /^nodemailer$/, env: /^SMTP_/ },
@@ -81,7 +98,7 @@ const HINTS: Record<string, string[]> = { smtp: ['Mailjet', 'Brevo', 'Mailgun', 
 const GENERIC_DB = { dep: /^(pg|postgres|mysql2?|@prisma\/client|drizzle-orm|typeorm|sequelize|psycopg2?(-binary)?)$/, env: /^(DATABASE_URL|POSTGRES_|DB_HOST)/ }
 
 export const isEnvExample = (p: string) => /^\.env[\w.-]*\.(example|sample|template|dist)$|^(\.env|env)[.-](example|sample|template)$/.test(baseOf(p))
-const MANIFEST = /^(package\.json|requirements\.txt|pyproject\.toml|composer\.json|pubspec\.yaml|CNAME|render\.ya?ml)$/
+const MANIFEST = /^(package\.json|requirements\.txt|pyproject\.toml|composer\.json|pubspec\.yaml|CNAME|render\.ya?ml|(main|providers?|versions)\.tf)$/
 
 /** Fichiers dont le contenu est utile. Les vrais .env n'en font jamais partie. */
 export function filesToRead(paths: string[]): string[] {
@@ -189,6 +206,12 @@ export function detect(repo: RepoSnapshot): Detection {
   }
   for (const [path, text] of Object.entries(repo.files)) {
     if (path.startsWith('.github/workflows/') && /actions\/deploy-pages|peaceiris\/actions-gh-pages/.test(text)) place('GitHub Pages', path, '')
+  }
+  const cloud = (provider: string, path: string) => { place(provider, path, ''); const p = parts.get(`@${provider}`); if (p) p.kind = 'Serveur' }
+  for (const [path, text] of Object.entries(repo.files)) {
+    const code = text.replace(/^\s*#.*$/gm, '')
+    if (path.startsWith('.github/workflows/')) for (const [re, provider] of CLOUD_STEPS) if (re.test(code)) cloud(provider, path)
+    if (path.endsWith('.tf')) for (const [, name] of code.matchAll(/^\s*provider\s+"(\w+)"/gm)) if (Object.hasOwn(TERRAFORM, name)) cloud(TERRAFORM[name], path)
   }
   const homeHost = hostname(repo.homepage)
   const homeProvider = match(HOST_URLS, homeHost)

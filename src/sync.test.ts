@@ -1,7 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { dueDate, parseProjects, type Project, type Service } from './model'
+import { addKey, dropKey, loadKeys } from './keys'
 import { readRender, readVercel } from './providers'
-import { applyAll, baseDomain, findProject, type Resource } from './sync'
+import { applyAll, baseDomain, findProject, foldTwins, type Resource } from './sync'
 
 const S = (o: Partial<Service>): Service => ({ id: o.name ?? 'x', name: '', kind: 'API', provider: '', url: '', price: null, currency: 'USD', cycle: 'monthly', renewsOn: '', anchorDay: null, x: 0, y: 0, ...o })
 const R = (o: Partial<Resource>): Resource => ({ ref: 'r:1', provider: 'Render', name: 'x', kind: 'API', repo: '', rootDir: '', site: '', billing: '', plan: '', free: null, expiresOn: '', ...o })
@@ -63,4 +64,44 @@ it('lit Vercel', async () => {
   expect(r.resources[0]).toMatchObject({ repo: 'moi/site', site: 'https://b.com', free: true, billing: 'https://vercel.com/moi/site' })
   expect(r.resources[1]).toMatchObject({ kind: 'Domaine', expiresOn: '2027-05-02' })
   expect(r.hosts).toContain('b.com')
+})
+it('réunit deux projets Vercel du même code et garde le bloc relié', () => {
+  const V = (ref: string, rootDir: string) => R({ ref, provider: 'Vercel', kind: 'Site web', name: ref, repo: 'moi/app', rootDir, free: true, plan: 'hobby' })
+  const p: Project = { id: 'c', name: 'app', url: '', repo: 'moi/app', services: [S({ name: 'api' }), S({ name: 'double', kind: 'Site web', provider: 'Vercel', ref: 'b' }), S({ name: 'frontend', kind: 'Site web', provider: 'Vercel', ref: 'a' })], links: [{ id: '1', from: 'frontend', to: 'api' }] }
+  const folded = foldTwins([V('b', 'front'), V('a', 'front'), V('c', 'admin')], [p])
+  expect(folded.map((r) => [r.ref, r.twins])).toEqual([['a', ['b']], ['c', undefined]])
+  const [out] = run([p], folded.slice(0, 1))
+  expect(out.services.map((s) => s.name)).toEqual(['api', 'frontend'])
+  expect(out.links).toEqual(p.links)
+  p.services[1].price = 5
+  expect(run([p], folded.slice(0, 1))[0].services).toHaveLength(3)
+})
+it('rattache une base Render au dépôt de son environnement', async () => {
+  const svc = (name: string, environmentId: string) => ({ service: { id: name, name, type: 'web_service', repo: `https://github.com/moi/${name}`, environmentId } })
+  const db = (name: string, environmentId?: string) => ({ postgres: { id: name, name, plan: 'free', environmentId } })
+  vi.stubGlobal('fetch', async (u: string) => Response.json(u.includes('/services') ? [svc('ecole-api', 'e1'), svc('blog-api', 'e2'), svc('shop-api', 'e2')]
+    : u.includes('/postgres') ? [db('base', 'e1'), db('shop-db', 'e2'), db('autre', 'e2'), db('seule')] : []))
+  expect((await readRender('k')).slice(3).map((r) => r.repo)).toEqual(['moi/ecole-api', 'moi/shop-api', '', ''])
+})
+it('déplace une base vers le bon projet et libère l’ancien bloc', () => {
+  const db = R({ ref: 'render:d', name: 'ecole-db', kind: 'Base de données', repo: 'moi/ecole', free: false, plan: 'basic_256mb', price: 6 })
+  const wrong = applyAll([epicerie()], [{ resource: db, target: { id: 'c' } }])
+  const ecole: Project = { id: 'e', name: 'ecole', url: '', repo: 'moi/ecole', links: [], services: [S({ name: 'api', provider: 'Render' })] }
+  const [a, b] = applyAll([...wrong, ecole], [{ resource: db, target: { id: 'e' } }])
+  expect(a.services).toHaveLength(3)
+  expect(a.services[2]).toMatchObject({ name: 'Base de données', ref: undefined, plan: undefined, price: null })
+  expect(b.services[1]).toMatchObject({ name: 'ecole-db', price: 6, ref: 'render:d' })
+  expect(b.links).toMatchObject([{ from: 'api', to: b.services[1].id }])
+  expect(findProject([epicerie(), ecole], db)).toEqual({ id: 'e' })
+})
+it('garde une clé par compte, sans perdre l’ancienne', () => {
+  const box = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) } }
+  vi.stubGlobal('localStorage', box()); vi.stubGlobal('sessionStorage', box())
+  localStorage.setItem('visualizer:render', 'ancienne')
+  addKey('render', 'nouvelle', false); addKey('render', 'nouvelle', false)
+  expect(loadKeys('render')).toEqual(['ancienne', 'nouvelle'])
+  expect(localStorage.getItem('visualizer:render')).toBe('ancienne')
+  dropKey('render', 'ancienne')
+  expect(loadKeys('render')).toEqual(['nouvelle'])
+  expect(localStorage.getItem('visualizer:render')).toBe(null)
 })

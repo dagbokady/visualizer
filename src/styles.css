@@ -147,13 +147,22 @@ button.brand:hover { background: var(--soft); }
 .iso-zone text { font-size: 15px; font-weight: 600; fill: var(--ink); }
 .iso-block.active .iso-top { stroke: var(--flow); stroke-width: 2; }
 .iso-block:focus-visible .iso-top { stroke: var(--flow); stroke-width: 3; }
+.iso-label { cursor: pointer; }
 .iso-label text { font-size: 13px; fill: var(--muted); paint-order: stroke; stroke: #fff; stroke-width: 5px; stroke-linejoin: round; }
 .iso-label .iso-title { font-size: 15px; font-weight: 600; fill: var(--ink); }
 .iso-label .late { fill: var(--late); }
 .iso-tools { position: absolute; left: 16px; bottom: 16px; display: flex; align-items: center; gap: 8px; cursor: default; }
 .iso-tools button { display: grid; place-items: center; }
 .zone { width: 100%; height: 100%; display: flex; align-items: flex-start; gap: 8px; padding: 10px 14px; font-weight: 600; border: 1px solid #ccd2dc; border-radius: 16px; background: #f8f9fb; }
-.react-flow__node-zone { pointer-events: none !important; }
+.react-flow__node-zone, .react-flow__node-base { pointer-events: none !important; }
+.zone.base { flex-wrap: wrap; align-content: flex-start; align-items: center; background: #eef2f8; border-radius: 24px; padding: 12px 18px; }
+.zone.base button { pointer-events: all; min-height: 32px; padding: 4px 10px; font-weight: 400; font-size: 13px; }
+.zone.base button[aria-pressed="true"] { border-color: var(--flow); }
+.iso-base { fill: #eef2f8; stroke: #c3cbd8; stroke-linejoin: round; }
+.iso-domain { cursor: pointer; outline: none; }
+.iso-zone .iso-domain text { font-size: 13px; font-weight: 400; fill: var(--muted); white-space: pre; }
+.iso-domain .iso-title { font-weight: 600; fill: var(--ink); }
+.iso-domain:hover .iso-title, .iso-domain.active .iso-title, .iso-domain:focus-visible .iso-title { fill: var(--flow); text-decoration: underline; }
 @media (prefers-reduced-motion: reduce) {
   .iso-body { transition: none; }
 }
@@ -183,3 +192,14 @@ button.brand:hover { background: var(--soft); }
 .note.chosen button { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
 .iso-plate { fill: rgb(255 255 255 / .92); }
 .edge-dots { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+
+.keep { padding: 12px 14px; background: var(--soft); border-radius: 10px; }
+.keep span { display: grid; }
+.status { display: inline-flex; align-items: center; gap: 6px; }
+.status.ok { color: #177a3d; }
+.spin { animation: spin .9s linear infinite; }
+@keyframes spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation-duration: 3s; } }
+.about { display: grid; gap: 10px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+.about summary { cursor: pointer; }
+.about p { margin-top: 8px; max-width: 70ch; }

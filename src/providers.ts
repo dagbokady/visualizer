@@ -38,6 +38,13 @@ async function renderList(path: string, field: string, key: string): Promise<any
 
 export async function readRender(key: string): Promise<Resource[]> {
   const [services, dbs, caches] = await Promise.all([renderList('services', 'service', key), renderList('postgres', 'postgres', key), renderList('key-value', 'keyValue', key)])
+  // Render ne dit pas quel dépôt utilise une base, mais elle partage l'environnement de ses services.
+  const first = (n: unknown) => String(n ?? '').toLowerCase().split(/[-_]/)[0]
+  const repoNear = (x: any): string => {
+    const near = services.filter((s) => x.environmentId && s.environmentId === x.environmentId && repoOf(s.repo))
+    const only = (list: any[]) => { const r = [...new Set(list.map((s) => repoOf(s.repo)))]; return r.length === 1 ? r[0] : '' }
+    return only(near) || only(near.filter((s) => first(s.name) === first(x.name)))
+  }
   const common = (x: any, plan: string | undefined, stopped: boolean) => ({
     ref: `render:${x.id}`, provider: 'Render', name: x.name as string, billing: x.dashboardUrl ?? '',
     plan: [plan, stopped && 'suspendu'].filter(Boolean).join(', '), free: plan ? plan === 'free' : null,
@@ -47,8 +54,8 @@ export async function readRender(key: string): Promise<Resource[]> {
       ...common(s, s.serviceDetails?.plan, s.suspended === 'suspended'), ...(s.type === 'static_site' && !s.serviceDetails?.plan ? { free: true } : {}), price: times(renderPrice('web', s.serviceDetails?.plan), s.serviceDetails?.numInstances), kind: RENDER_KINDS[s.type] ?? 'Autre',
       repo: repoOf(s.repo), rootDir: s.rootDir ?? '', site: s.type === 'static_site' ? s.serviceDetails?.url ?? '' : '', expiresOn: '',
     })),
-    ...dbs.map((d): Resource => ({ ...common(d, d.plan, d.suspended === 'suspended'), price: renderPrice('db', d.plan), kind: 'Base de données', repo: '', rootDir: '', site: '', expiresOn: day(d.expiresAt) })),
-    ...caches.map((c): Resource => ({ ...common(c, c.plan, c.status === 'suspended'), price: renderPrice('cache', c.plan), kind: 'Base de données', repo: '', rootDir: '', site: '', expiresOn: '' })),
+    ...dbs.map((d): Resource => ({ ...common(d, d.plan, d.suspended === 'suspended'), price: renderPrice('db', d.plan), kind: 'Base de données', repo: repoNear(d), rootDir: '', site: '', expiresOn: day(d.expiresAt) })),
+    ...caches.map((c): Resource => ({ ...common(c, c.plan, c.status === 'suspended'), price: renderPrice('cache', c.plan), kind: 'Base de données', repo: repoNear(c), rootDir: '', site: '', expiresOn: '' })),
   ]
 }
 
