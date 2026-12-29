@@ -17,7 +17,11 @@ C'est la première page de l'application, à l'adresse `#/`. On y arrive depuis 
 | Coins | 8 px (boutons, champs), 12 px (cartes), 16 px (barre, résumé), 24 px (aperçu 3D) |
 | Largeur du contenu | 1120 px au plus, centré |
 
-L'ensemble est clair et sobre. La couleur vient des logos des hébergeurs et du bleu de la donnée.
+### Mode sombre
+
+L'application suit le réglage de l'appareil. Un bouton soleil ou lune, dans la barre du haut et sur la vitrine, permet de choisir ; ce choix est gardé sur l'appareil. En sombre : fond `#181818`, cartes `#1f1f1f`, texte `#f3f4f6`, donnée en bleu clair `#8ba4ff`. Les tubes et les formes ont leurs propres teintes, et les logos noirs passent en blanc.
+
+Les valeurs du tableau sont celles du mode clair. L'ensemble est sobre. La couleur vient des logos des hébergeurs et du bleu de la donnée.
 
 ## 2. Barre du haut (toujours visible)
 
@@ -25,10 +29,11 @@ Une barre flottante aux coins arrondis, légèrement transparente, qui reste en 
 
 1. **Logo** : ramène à la page de présentation.
 2. **Titre** « Visualizer ».
-3. **Présentation** (icône maison) : ramène aussi à la vitrine.
-4. **Vue d'ensemble** (icône réseau) : tous les projets sur un seul schéma. Visible seulement s'il existe au moins un projet.
-5. **Connexions** (icône prise) : ouvre la fenêtre des clés d'hébergeurs.
-6. **Menu « … »** : « Importer un fichier » et « Exporter mes projets » (désactivé sans projet).
+3. **Bouton de thème** (soleil ou lune) : passe du clair au sombre.
+4. **Présentation** (icône maison) : ramène aussi à la vitrine. Masqué sur téléphone, où le logo suffit.
+5. **Vue d'ensemble** (icône réseau) : tous les projets sur un seul schéma. Visible seulement s'il existe au moins un projet.
+6. **Connexions** (icône prise) : ouvre la fenêtre des clés d'hébergeurs.
+7. **Menu « … »** : « Importer un fichier » et « Exporter mes projets » (désactivé sans projet).
 
 ## 3. Sans projet : « Crée ton premier schéma »
 
@@ -129,7 +134,7 @@ La même idée en 3D et en 2D. Le logo de l'hébergeur est dans une pastille, au
 | Authentification | Cadenas |
 | Paiement | Carte bancaire |
 | IA | Puce électronique |
-| Domaine | Grand socle sous l'architecture |
+| Domaine | Grand socle sous l'architecture, ou globe s'il est isolé |
 | Autre | Carton |
 
 ## 6. Fenêtres ouvertes depuis cette page
@@ -166,4 +171,5 @@ Le texte de confidentialité, à déplier, et un lien vers le code source et la 
 | `src/FlowDots.tsx` | Les tubes, les 0 et les 1 |
 | `src/Shape.tsx` | La forme de chaque type, en 3D et en 2D |
 | `src/Header.tsx` | La barre du haut |
+| `src/theme.tsx`, `public/theme.js` | Le mode sombre |
 | `src/styles.css` | Les couleurs et la mise en page |

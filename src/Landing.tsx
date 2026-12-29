@@ -5,6 +5,7 @@ import { CYCLES, money, monthlyLabel, monthlyTotals, formatTotals, type Kind, ty
 import Privacy from './Privacy'
 import ServiceIcon from './ServiceIcon'
 import { SOURCE_CODE } from './site'
+import ThemeButton from './theme'
 import './landing.css'
 
 const price = (s: Service) => (s.cycle === 'free' || s.price === null ? 'Gratuit' : `${money(s.price, s.currency)} ${CYCLES[s.cycle]}`)
@@ -61,7 +62,8 @@ function Tagline() {
     let frame = 0
     const read = () => {
       frame = 0
-      const r = box.current!.getBoundingClientRect(), start = innerHeight * 0.85, end = innerHeight * 0.4
+      if (!box.current) return
+      const r = box.current.getBoundingClientRect(), start = innerHeight * 0.85, end = innerHeight * 0.4
       setLit(Math.round(Math.min(1, Math.max(0, (start - r.top) / (start - end))) * words.length))
     }
     const soon = () => { frame ||= requestAnimationFrame(read) }
@@ -91,6 +93,7 @@ export default function Landing() {
       <header className="vt-bar">
         <a className="vt-brand" href="#accueil"><img src="/icon.svg" alt="" width="24" height="24" />Visualizer</a>
         <nav aria-label="Sections"><a href="#apports">Ce que ça montre</a><a href="#services">Services</a><a href="#questions">Questions</a></nav>
+        <ThemeButton />
         <a className="vt-cta small" href="#/">Créer mon schéma</a>
       </header>
 

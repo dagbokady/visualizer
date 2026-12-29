@@ -1,8 +1,7 @@
 import { useEffect, useRef } from 'react'
+import { onTheme } from './theme'
 
 export interface Track { x: number; y: number; scale: number; routes: number[][] }
-/** Le tube, du contour vers l'intérieur : largeur, couleur. */
-const TUBE: [number, string][] = [[21, '#b9c5ec'], [18.5, '#f1f4ff']]
 const STEP = 13, SPEED = 32
 /** Suite de 0 et de 1 sans motif visible, toujours la même pour un rang donné. */
 const bit = (i: number) => (Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1 > 0.5 ? '1' : '0')
@@ -19,7 +18,15 @@ export default function FlowDots({ read }: { read(): Track }) {
     const el = canvas.current!, ctx = el.getContext('2d')
     if (!ctx) return
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
-    const color = getComputedStyle(el).color
+    let color = '', shine = '', tube: [number, string][] = []
+    const paint = () => {
+      const css = getComputedStyle(el), read = (name: string) => css.getPropertyValue(name).trim()
+      color = css.color; shine = read('--tube-shine')
+      // Du contour vers l'intérieur : largeur, couleur.
+      tube = [[21, read('--tube-line')], [18.5, read('--tube')]]
+    }
+    paint()
+    const unwatch = onTheme(paint)
     const trace = (routes: number[][], lift = 0) => {
       ctx.beginPath()
       for (const r of routes) for (let i = 0; i < r.length; i += 2) { if (i) ctx.lineTo(r[i], r[i + 1] + lift); else ctx.moveTo(r[i], r[i + 1] + lift) }
@@ -39,8 +46,8 @@ export default function FlowDots({ read }: { read(): Track }) {
       ctx.lineCap = ctx.lineJoin = 'round'
       // Tous les contours d'abord : des tubes qui partent du même service forment un seul conduit.
       trace(routes)
-      for (const [width, style] of TUBE) { ctx.lineWidth = width; ctx.strokeStyle = style; ctx.stroke() }
-      trace(routes, -5.5); ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke()
+      for (const [width, style] of tube) { ctx.lineWidth = width; ctx.strokeStyle = style; ctx.stroke() }
+      trace(routes, -5.5); ctx.lineWidth = 2; ctx.strokeStyle = shine; ctx.stroke()
 
       ctx.font = "600 12px ui-monospace, 'SF Mono', Menlo, Consolas, monospace"
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = color
@@ -62,7 +69,7 @@ export default function FlowDots({ read }: { read(): Track }) {
       }
     }
     frame = requestAnimationFrame(draw)
-    return () => { cancelAnimationFrame(frame); watch.disconnect() }
+    return () => { cancelAnimationFrame(frame); watch.disconnect(); unwatch() }
   }, [])
   return <canvas ref={canvas} className="flow-dots" aria-hidden="true" />
 }

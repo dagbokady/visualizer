@@ -88,7 +88,7 @@ function Home({ store, setNotice }: { store: ReturnType<typeof useProjects>; set
   return (
     <>
       <Header title={<h1>Visualizer</h1>} onHome={showLanding} homeLabel="Page de présentation">
-        <button onClick={showLanding} aria-label="Présentation"><House size={18} aria-hidden="true" /><span>Présentation</span></button>
+        <button className="to-landing" onClick={showLanding} aria-label="Présentation"><House size={18} aria-hidden="true" /><span>Présentation</span></button>
         {projects.length > 0 && <button onClick={() => open('vue')} aria-label="Vue d’ensemble"><Network size={18} aria-hidden="true" /><span>Vue d’ensemble</span></button>}
         <button onClick={() => setConnect(true)} aria-label="Connexions"><Plug size={18} aria-hidden="true" /><span>Connexions</span></button>
         <Menu>

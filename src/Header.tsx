@@ -1,5 +1,6 @@
 import { Ellipsis } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
+import ThemeButton from './theme'
 
 /** La même barre sur toutes les pages : le logo ramène à la page au-dessus, puis le titre, puis les actions. */
 export default function Header({ title, onHome, homeLabel = 'Tous les projets', children }: { title: ReactNode; onHome(): void; homeLabel?: string; children?: ReactNode }) {
@@ -7,7 +8,7 @@ export default function Header({ title, onHome, homeLabel = 'Tous les projets', 
     <header className="top">
       <button className="brand" onClick={onHome} aria-label={homeLabel} title={homeLabel}><img src="/icon.svg" alt="" width="28" height="28" /></button>
       <div className="top-title">{title}</div>
-      <div className="top-actions">{children}</div>
+      <div className="top-actions"><ThemeButton />{children}</div>
     </header>
   )
 }

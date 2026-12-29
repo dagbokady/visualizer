@@ -15,16 +15,19 @@ const BRANDS: [RegExp, SimpleIcon][] = [
   [/scaleway/, siScaleway], [/alibaba/, siAlibabacloud], [/akamai|linode/, siAkamai], [/vultr/, siVultr],
 ]
 /** Ces marques ne sont pas dans la bibliothèque de logos : on écrit leur sigle. */
-const SIGNS: [RegExp, string, string][] = [[/\baws\b|amazon/, 'AWS', '#232f3e'], [/oracle|^oci$/, 'OCI', '#c74634'], [/azure/, 'Az', '#0078d4']]
+const SIGNS: [RegExp, string, string][] = [[/\baws\b|amazon/, 'AWS', 'var(--aws, #232f3e)'], [/oracle|^oci$/, 'OCI', '#c74634'], [/azure/, 'Az', '#0078d4']]
 const KIND_ICONS: Record<Kind | 'Projet', LucideIcon> = {
   'Site web': Globe, API: Server, 'Base de données': Database, Domaine: Link2, Stockage: HardDrive, 'E-mail': Mail,
   Authentification: KeyRound, Paiement: CreditCard, IA: Sparkles, Serveur: HardDriveUpload, Autre: Box, Projet: Folder,
 }
 
+/** Trop foncé pour se voir sur un fond sombre. */
+const sombre = (hex: string) => { const n = parseInt(hex, 16); return (0.3 * (n >> 16) + 0.59 * ((n >> 8) & 255) + 0.11 * (n & 255)) < 75 }
+
 /** Logo du service s'il est connu, sinon icône du type. S'utilise aussi à l'intérieur d'un SVG, avec x et y. */
 export default function ServiceIcon({ provider, kind, size = 24, x, y }: { provider: string; kind: Kind | 'Projet'; size?: number; x?: number; y?: number }) {
   const brand = BRANDS.find(([re]) => re.test(provider.trim().toLowerCase()))?.[1]
-  if (brand) return <svg className="icon" viewBox="0 0 24 24" width={size} height={size} x={x} y={y} fill={`#${brand.hex}`} aria-hidden="true"><path d={brand.path} /></svg>
+  if (brand) return <svg className="icon" viewBox="0 0 24 24" width={size} height={size} x={x} y={y} fill={sombre(brand.hex) ? `var(--logo-dark, #${brand.hex})` : `#${brand.hex}`} aria-hidden="true"><path d={brand.path} /></svg>
   const sign = SIGNS.find(([re]) => re.test(provider.trim().toLowerCase()))
   if (sign) return <svg className="icon" viewBox="0 0 24 24" width={size} height={size} x={x} y={y} aria-hidden="true"><rect y="3" width="24" height="18" rx="4" fill={sign[2]} /><text x="12" y="15.4" textAnchor="middle" style={{ fontSize: 9.5, fontWeight: 700, fill: '#fff', stroke: 'none' }}>{sign[1]}</text></svg>
   const Icon = KIND_ICONS[kind]

@@ -11,9 +11,9 @@ type Face = (u: number, v: number) => P
 const pts = (p: P[]) => p.map((q) => `${q.X.toFixed(1)},${q.Y.toFixed(1)}`).join(' ')
 /** Chaque face s'éclaire selon son orientation. */
 const SIDE: Record<Tone, (l: number) => string> = {
-  light: (l) => `hsl(218 22% ${84 + l * 10}%)`, dark: (l) => `hsl(224 22% ${15 + l * 9}%)`, blue: (l) => `hsl(224 55% ${62 + l * 14}%)`,
+  light: (l) => `hsl(218 22% calc(var(--side) + ${l * 10}%))`, dark: (l) => `hsl(224 22% calc(var(--rack) + ${l * 9}%))`, blue: (l) => `hsl(224 55% ${62 + l * 14}%)`,
 }
-const TOP: Record<Tone, string> = { light: '#fff', dark: 'hsl(224 18% 34%)', blue: 'hsl(224 80% 92%)' }
+const TOP: Record<Tone, string> = { light: 'var(--cap)', dark: 'hsl(224 18% 34%)', blue: 'hsl(224 80% 92%)' }
 
 /** Un volume droit posé au sol, à partir de son contour. `deco` dessine sur chaque face visible, de (0,0) en bas à (1,1) en haut. */
 function Prism({ cam, outline, z, h, tone, deco }: { cam: Cam; outline: [number, number][]; z: number; h: number; tone: Tone; deco?(f: Face, side: number): ReactNode }) {
@@ -37,7 +37,7 @@ const Quad = ({ f, u0, u1, v0, v1, fill }: { f: Face; u0: number; u1: number; v0
 const Line = ({ p, color, width = 2 }: { p: P[]; color: string; width?: number }) => <polyline fill="none" stroke={color} strokeWidth={width} strokeLinejoin="round" strokeLinecap="round" points={pts(p)} />
 const Led = ({ p, color = '#5b7cff' }: { p: P; color?: string }) => <circle cx={p.X} cy={p.Y} r="2.2" fill={color} />
 
-const BLUE = '#2f5dff', INK = '#9aa5bb', PALE = '#e6eaf2'
+const BLUE = 'var(--shape-blue)', INK = 'var(--pencil)', PALE = 'var(--pale)'
 /** Les faces avant et arrière d'un panneau debout, celles qui portent le dessin. */
 const flat = (side: number) => side % 2 === 0
 
@@ -46,7 +46,7 @@ const rack = (units: number) => (f: Face) => Array.from({ length: units }, (_, k
   return <g key={k}><Quad f={f} u0={0.08} u1={0.92} v0={v0} v1={v1} fill="hsl(224 22% 11%)" /><Led p={f(0.18, v)} /><Led p={f(0.3, v)} color={k % 2 ? '#5b7cff' : '#3ddc97'} /><Line p={[f(0.46, v), f(0.84, v)]} color="#56627f" /></g>
 })
 
-const HEIGHTS: Record<Any, number> = { 'Base de données': 54, API: 48, Serveur: 58, 'Site web': 56, Stockage: 48, 'E-mail': 50, Authentification: 60, Paiement: 46, IA: 26, Domaine: 50, Autre: 34, Projet: 42 }
+const HEIGHTS: Record<Any, number> = { 'Base de données': 54, API: 48, Serveur: 58, 'Site web': 56, Stockage: 48, 'E-mail': 50, Authentification: 60, Paiement: 46, IA: 26, Domaine: 58, Autre: 34, Projet: 42 }
 export const shapeHeight = (kind: Any) => HEIGHTS[kind]
 
 /** La forme 3D d'un type d'élément, centrée en x, y et posée à la hauteur z. */
@@ -57,16 +57,16 @@ export function Shape3D({ cam, kind, x, y, z }: { cam: Cam; kind: Any; x: number
     case 'API': return <Prism cam={cam} outline={box(x, y, 38, 38)} z={z} h={h} tone="dark" deco={rack(3)} />
     case 'Serveur': return <Prism cam={cam} outline={box(x, y, 27, 27)} z={z} h={h} tone="dark" deco={rack(5)} />
     case 'Site web': return <Prism cam={cam} outline={box(x, y, 46, 7)} z={z} h={h} tone="light" deco={(f, i) => flat(i) && <>
-      <Quad f={f} u0={0.04} u1={0.96} v0={0.06} v1={0.94} fill="#fff" /><Quad f={f} u0={0.04} u1={0.96} v0={0.76} v1={0.94} fill={BLUE} />
+      <Quad f={f} u0={0.04} u1={0.96} v0={0.06} v1={0.94} fill="var(--paper)" /><Quad f={f} u0={0.04} u1={0.96} v0={0.76} v1={0.94} fill={BLUE} />
       {[0.1, 0.17, 0.24].map((u) => <Led key={u} p={f(u, 0.85)} color="#fff" />)}
       <Quad f={f} u0={0.1} u1={0.46} v0={0.18} v1={0.64} fill={PALE} /><Line p={[f(0.56, 0.58), f(0.88, 0.58)]} color={INK} /><Line p={[f(0.56, 0.42), f(0.88, 0.42)]} color={INK} /><Line p={[f(0.56, 0.26), f(0.76, 0.26)]} color={INK} /></>} />
     case 'E-mail': return <Prism cam={cam} outline={box(x, y, 44, 6)} z={z} h={h} tone="light" deco={(f, i) => flat(i) && <>
-      <Quad f={f} u0={0.04} u1={0.96} v0={0.06} v1={0.94} fill="#fff" />
+      <Quad f={f} u0={0.04} u1={0.96} v0={0.06} v1={0.94} fill="var(--paper)" />
       <Line p={[f(0.04, 0.06), f(0.38, 0.5)]} color={INK} /><Line p={[f(0.96, 0.06), f(0.62, 0.5)]} color={INK} /><Line p={[f(0.04, 0.94), f(0.5, 0.36), f(0.96, 0.94)]} color={BLUE} width={2.5} /></>} />
     case 'Paiement': return <Prism cam={cam} outline={box(x, y, 44, 4)} z={z} h={h} tone="light" deco={(f, i) => flat(i) && <>
       <Quad f={f} u0={0} u1={1} v0={0} v1={1} fill={BLUE} /><Quad f={f} u0={0} u1={1} v0={0.66} v1={0.84} fill="#14161a" /><Quad f={f} u0={0.1} u1={0.28} v0={0.28} v1={0.52} fill="#f2c14e" /><Line p={[f(0.5, 0.24), f(0.88, 0.24)]} color="#fff" /></>} />
     case 'Stockage': return <Prism cam={cam} outline={box(x, y, 36, 36)} z={z} h={h} tone="light" deco={(f) => [0, 1].map((k) => (
-      <g key={k}><Quad f={f} u0={0.07} u1={0.93} v0={k / 2 + 0.05} v1={k / 2 + 0.45} fill="#fff" /><Line p={[f(0.38, k / 2 + 0.27), f(0.62, k / 2 + 0.27)]} color={BLUE} width={3.5} /></g>))} />
+      <g key={k}><Quad f={f} u0={0.07} u1={0.93} v0={k / 2 + 0.05} v1={k / 2 + 0.45} fill="var(--paper)" /><Line p={[f(0.38, k / 2 + 0.27), f(0.62, k / 2 + 0.27)]} color={BLUE} width={3.5} /></g>))} />
     case 'Authentification': {
       const arch = Array.from({ length: 13 }, (_, i) => { const a = (i * Math.PI) / 12; return cam.at(x + 19 * Math.cos(a), y, z + 30 + 22 * Math.sin(a)) })
       return <><Line p={arch} color="#7f8ba3" width={7} /><Prism cam={cam} outline={box(x, y, 32, 12)} z={z} h={30} tone="blue" deco={(f, i) => flat(i) && <><Led p={f(0.5, 0.6)} color="#14161a" /><Line p={[f(0.5, 0.56), f(0.5, 0.32)]} color="#14161a" width={3} /></>} /></>
@@ -74,17 +74,20 @@ export function Shape3D({ cam, kind, x, y, z }: { cam: Cam; kind: Any; x: number
     case 'IA': return <>
       {[-24, -8, 8, 24].flatMap((o) => [[x + o, y, 2.5, 48], [x, y + o, 48, 2.5]].map(([px, py, w, d], i) => <Prism key={`${o}${i}`} cam={cam} outline={box(px, py, w, d)} z={z} h={5} tone="blue" />))}
       <Prism cam={cam} outline={box(x, y, 38, 38)} z={z + 5} h={13} tone="dark" /><Prism cam={cam} outline={box(x, y, 20, 20)} z={z + 18} h={8} tone="blue" /></>
-    case 'Domaine': return <Prism cam={cam} outline={round(x, y, 30)} z={z} h={h} tone="light" />
+    case 'Domaine': {
+      const c = cam.at(x, y, z + 28), line = { fill: 'none', stroke: BLUE, strokeWidth: 2 }
+      return <><circle cx={c.X} cy={c.Y} r="31" fill="var(--paper)" stroke="var(--zone-line)" /><ellipse cx={c.X} cy={c.Y} rx="13" ry="31" {...line} /><ellipse cx={c.X} cy={c.Y} rx="31" ry="11" {...line} /></>
+    }
     case 'Projet': return <><Prism cam={cam} outline={box(x - 18, y, 20, 14)} z={z} h={h} tone="blue" /><Prism cam={cam} outline={box(x, y, 42, 14)} z={z} h={h - 8} tone="blue" /></>
     default: return <Prism cam={cam} outline={box(x, y, 30, 30)} z={z} h={h} tone="light" deco={(f) => <Quad f={f} u0={0.42} u1={0.58} v0={0} v1={1} fill={PALE} />} />
   }
 }
 
 const LINE = { fill: 'none', stroke: INK, strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
-const FRAME = { fill: '#fff', stroke: '#c3cad8', strokeWidth: 1.5 }
+const FRAME = { fill: 'var(--paper)', stroke: 'var(--zone-line)', strokeWidth: 1.5 }
 const server = (x: number, w: number, units: number, unit: number) => (
   <>
-    <rect x={x} y={(48 - units * unit - 4) / 2} width={w} height={units * unit + 4} rx="4" fill="#232938" />
+    <rect x={x} y={(48 - units * unit - 4) / 2} width={w} height={units * unit + 4} rx="4" fill="#232938" stroke="#4a5470" />
     {Array.from({ length: units }, (_, k) => { const y = (48 - units * unit) / 2 + k * unit; return <g key={k}><rect x={x + 3} y={y + 1} width={w - 6} height={unit - 2} rx="1.5" fill="#141824" /><circle cx={x + 7} cy={y + unit / 2} r="1.6" fill="#5b7cff" /><circle cx={x + 12} cy={y + unit / 2} r="1.6" fill={k % 2 ? '#5b7cff' : '#3ddc97'} /><path d={`M${x + 17} ${y + unit / 2}H${x + w - 7}`} stroke="#56627f" strokeWidth="1.8" strokeLinecap="round" /></g> })}
   </>
 )

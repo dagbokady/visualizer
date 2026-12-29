@@ -52,7 +52,7 @@ function Slab({ cam, x0, y0, x1, y1, z, h, className, blue }: { cam: Camera; x0:
         const n = cam.turn(nx, ny)
         if (n.ry <= 0.001) return null
         const a = c[i], b = c[(i + 1) % 4], light = (n.rx / 1.2247 + 1) / 2
-        const fill = blue ? `hsl(227 100% ${48 + light * 14}%)` : `hsl(218 20% ${87 + light * 8}%)`
+        const fill = blue ? `hsl(227 100% ${48 + light * 14}%)` : `hsl(218 20% calc(var(--slab) + ${light * 8}%))`
         return <polygon key={i} className="iso-side" fill={fill} stroke={fill} points={pts([cam.at(a[0], a[1], z + h), cam.at(b[0], b[1], z + h), cam.at(b[0], b[1], z), cam.at(a[0], a[1], z)])} />
       })}
       <polygon className={className} points={pts(c.map(([x, y]) => cam.at(x, y, z + h)))} />
