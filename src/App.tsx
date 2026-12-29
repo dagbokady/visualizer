@@ -1,0 +1,147 @@
+import { useEffect, useRef, useState } from 'react'
+import { daysUntil, dueDate, dueLabel, formatDate, formatTotals, isoDay, missingPrice, money, monthlyLabel, monthlyTotals, parseProjects, type Project } from './model'
+import { Download, Network, Plug, Upload } from 'lucide-react'
+import ConnectDialog from './ConnectDialog'
+import GitHubDialog from './GitHubDialog'
+import Header, { Menu } from './Header'
+import Overview from './Overview'
+import ProjectView from './ProjectView'
+import ServiceIcon from './ServiceIcon'
+import { serialize, useProjects } from './store'
+
+const currentId = () => decodeURIComponent(location.hash.replace(/^#\/?/, ''))
+const open = (id: string) => { location.hash = id ? `/${encodeURIComponent(id)}` : '/' }
+
+export default function App() {
+  const store = useProjects()
+  const [id, setId] = useState(currentId)
+  const [notice, setNotice] = useState('')
+  useEffect(() => {
+    const go = () => setId(currentId())
+    window.addEventListener('hashchange', go)
+    return () => window.removeEventListener('hashchange', go)
+  }, [])
+  const project = store.projects.find((p) => p.id === id)
+  const message = store.saveFailed ? 'Enregistrement impossible : exporte tes données avant de fermer.' : notice
+
+  return (
+    <>
+      {project ? (
+        <ProjectView
+          key={project.id} project={project} onBack={() => open('')}
+          onChange={(fn) => store.change((all) => all.map((p) => (p.id === project.id ? fn(p) : p)))}
+          onRemove={(label, fn) => store.changeWithUndo(label, (all) => all.map((p) => (p.id === project.id ? fn(p) : p)))}
+          onDelete={() => { store.changeWithUndo(`Projet « ${project.name} » supprimé`, (all) => all.filter((p) => p.id !== project.id)); open('') }}
+        />
+      ) : id === 'vue' ? <Overview projects={store.projects} onBack={() => open('')} onOpen={open} />
+        : <Home store={store} setNotice={setNotice} />}
+      {message && <div className="toast" role="alert">{message}{!store.saveFailed && <button onClick={() => setNotice('')}>Fermer</button>}</div>}
+      {!message && store.undo && (
+        <div className="toast" role="status">{store.undo.label}
+          <button onClick={store.runUndo}>Annuler</button><button onClick={store.dismissUndo}>Fermer</button>
+        </div>
+      )}
+    </>
+  )
+}
+
+function Home({ store, setNotice }: { store: ReturnType<typeof useProjects>; setNotice: (s: string) => void }) {
+  const { projects } = store
+  const [name, setName] = useState('')
+  const [github, setGithub] = useState(false)
+  const [connect, setConnect] = useState(false)
+  const file = useRef<HTMLInputElement>(null)
+  const today = isoDay(new Date())
+  const services = projects.flatMap((p) => p.services)
+  const totals = monthlyTotals(services)
+  const missing = missingPrice(services)
+  const due = projects
+    .flatMap((p) => p.services.filter((s) => dueDate(s)).map((s) => ({ p, s, days: daysUntil(dueDate(s), today) })))
+    .filter((d) => d.days <= 30).sort((a, b) => a.days - b.days)
+
+  const create = () => {
+    if (!name.trim()) return
+    const p: Project = { id: crypto.randomUUID(), name: name.trim(), url: '', services: [], links: [] }
+    store.change((all) => [...all, p])
+    open(p.id)
+  }
+  const exportFile = () => {
+    const url = URL.createObjectURL(new Blob([serialize(projects)], { type: 'application/json' }))
+    const a = Object.assign(document.createElement('a'), { href: url, download: `visualizer-${today}.json` })
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+  const importFile = async (f: File) => {
+    const incoming = parseProjects(await f.text())
+    if (!incoming) return setNotice('Ce fichier n’est pas un export de Visualizer.')
+    setNotice('')
+    store.changeWithUndo(`${incoming.length} projet(s) importé(s)`, (all) => {
+      const ids = new Set(incoming.map((p) => p.id))
+      return [...all.filter((p) => !ids.has(p.id)), ...incoming]
+    })
+  }
+
+  return (
+    <>
+      <Header title={<h1>Visualizer</h1>}>
+        {projects.length > 0 && <button onClick={() => open('vue')} aria-label="Vue d’ensemble"><Network size={18} aria-hidden="true" /><span>Vue d’ensemble</span></button>}
+        <button onClick={() => setConnect(true)} aria-label="Connexions"><Plug size={18} aria-hidden="true" /><span>Connexions</span></button>
+        <Menu>
+          <button onClick={() => file.current?.click()}><Upload size={18} aria-hidden="true" />Importer un fichier</button>
+          <button onClick={exportFile} disabled={!projects.length}><Download size={18} aria-hidden="true" />Exporter mes projets</button>
+        </Menu>
+        <input ref={file} type="file" accept=".json,application/json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void importFile(f); e.target.value = '' }} />
+      </Header>
+    <main className="home">
+
+      {projects.length > 0 && (
+        <section className="total">
+          <p>À payer par mois, tous projets confondus</p>
+          <strong>{missing > 0 && !Object.keys(totals).length ? 'Prix à renseigner' : formatTotals(totals)}</strong>
+          <p>{Object.keys(totals).length > 0 && `Soit ${formatTotals(totals, 12)} par an. `}{missing > 0 && `${missing} prix manquant${missing > 1 ? 's' : ''}, non compté${missing > 1 ? 's' : ''} dans le total.`}</p>
+        </section>
+      )}
+
+      {due.length > 0 && (
+        <section>
+          <h2>Échéances sous 30 jours</h2>
+          <ul className="due">
+            {due.map(({ p, s, days }) => (
+              <li key={s.id}><button onClick={() => open(p.id)}>
+                <ServiceIcon provider={s.provider} kind={s.kind} size={26} />
+                <span><b>{s.name || s.provider || s.kind}</b><small>{p.name}{s.provider && ` · ${s.provider}`}</small></span>
+                <span className={days < 0 ? 'late' : ''}><b>{s.cycle === 'free' ? 'Fin de l’offre gratuite' : s.price === null ? 'Prix à renseigner' : money(s.price, s.currency)}</b><small>{formatDate(dueDate(s))}, {dueLabel(days)}</small></span>
+              </button></li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section>
+        <h2>Projets</h2>
+        {!projects.length && <p className="hint">Ajoute ton premier projet, puis indique où chaque partie est déployée, son prix et sa date de renouvellement.</p>}
+        <form className="add" onSubmit={(e) => { e.preventDefault(); create() }}>
+          <input aria-label="Nom du projet" placeholder="Nom du projet" value={name} onChange={(e) => setName(e.target.value)} />
+          <button className="primary" disabled={!name.trim()}>Ajouter le projet</button>
+          <button type="button" onClick={() => setGithub(true)}>Importer depuis GitHub</button>
+        </form>
+        <ul className="projects">
+          {projects.map((p) => {
+            const providers = [...new Set(p.services.map((s) => s.provider).filter(Boolean))]
+            return (
+              <li key={p.id}><button onClick={() => open(p.id)}>
+                <b>{p.name}</b>
+                {p.services.length > 0 && <div className="logos">{[...new Map(p.services.map((s) => [s.provider.trim().toLowerCase() || s.kind, s])).values()].slice(0, 7).map((s) => <ServiceIcon key={s.id} provider={s.provider} kind={s.kind} size={22} />)}</div>}
+                <span>{providers.join(', ') || (p.services.length ? 'Services à préciser' : 'Aucun service')}</span>
+                <em>{monthlyLabel(p.services)}</em>
+              </button></li>
+            )
+          })}
+        </ul>
+      </section>
+      {connect && <ConnectDialog onGithub={() => { setConnect(false); setGithub(true) }} projects={projects} onClose={() => setConnect(false)} onApply={(next, n) => { store.changeWithUndo(`${n} élément${n > 1 ? 's' : ''} mis à jour`, () => next); setConnect(false) }} />}
+      {github && <GitHubDialog projects={projects} onClose={() => setGithub(false)} onCreate={(p) => { if (projects.some((x) => x.id === p.id)) store.changeWithUndo(`« ${p.name} » complété`, (all) => all.map((x) => (x.id === p.id ? p : x))); else store.change((all) => [...all, p]); setGithub(false); open(p.id) }} />}
+    </main>
+    </>
+  )
+}
