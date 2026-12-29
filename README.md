@@ -1,8 +1,72 @@
+<div align="center">
+
+<img src="public/icon.svg" alt="" width="80" />
+
 # Visualizer
 
-Tableau de bord des projets déployés : architecture, hébergeurs, prix et renouvellements.
+**Tous tes projets en ligne sur un seul schéma**<br>
+Où chaque partie est hébergée, ce qu'elle coûte et quand elle se renouvelle.
 
-## Installation
+[![Essayer](https://img.shields.io/badge/essayer-visualizer-2f5dff?style=for-the-badge)](https://visualizer.dagbokady.workers.dev)
+[![Licence](https://img.shields.io/badge/licence-AGPL--3.0-14161a?style=for-the-badge)](LICENSE)
+
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-7-3178C6?logo=typescript&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/projet-3d-dark.png" />
+  <img src="docs/projet-3d-light.png" alt="Schéma 3D d'un projet : site, API, base de données, paiement, fichiers et e-mails reliés par des tubes de données" width="900" />
+</picture>
+
+</div>
+
+Un site chez Vercel, une API chez Render, une base chez Neon, un domaine chez Namecheap : au bout de quelques projets, on ne sait plus ce qui tourne où, ni ce qu'on paie. Visualizer rassemble tout. C'est gratuit, sans compte, et tes données restent dans ton navigateur.
+
+## Ce que ça montre
+
+### Tes dépenses et tes échéances
+
+Le total par mois et par an, ce qui se renouvelle dans les 30 jours, et les prix qu'il reste à compléter.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/accueil-dark.png" />
+  <img src="docs/accueil-light.png" alt="Accueil : total par mois, prochaine échéance et liste des échéances sous 30 jours" width="900" />
+</picture>
+
+### Chaque projet, en 3D ou en 2D
+
+Chaque type de service a sa forme : un serveur pour une API, un cylindre pour une base de données, une carte bancaire pour le paiement. La 3D tourne à la souris ; la 2D permet de déplacer et de relier les blocs.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/projet-2d-dark.png" />
+  <img src="docs/projet-2d-light.png" alt="Le même projet en 2D, avec le prix et le renouvellement sur chaque carte" width="900" />
+</picture>
+
+### Tous tes projets ensemble
+
+La vue d'ensemble regroupe les services par hébergeur. Clique sur un bloc pour suivre son projet.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/ensemble-dark.png" />
+  <img src="docs/ensemble-light.png" alt="Vue d'ensemble : quatre projets réunis sur un seul schéma, groupés par hébergeur" width="900" />
+</picture>
+
+<sub>Les projets des captures sont inventés. Elles suivent le thème clair ou sombre de GitHub, comme l'application suit celui de ton appareil.</sub>
+
+## Commencer
+
+[Ouvre Visualizer](https://visualizer.dagbokady.workers.dev), puis choisis un point de départ : lire un dépôt GitHub, connecter un hébergeur, ou partir de zéro.
+
+<img src="docs/depart.png" alt="Premier écran : lire un dépôt GitHub, connecter un hébergeur ou partir de zéro" width="900" />
+
+| Lecture automatique | Site en ligne | Version locale |
+|---|:---:|:---:|
+| GitHub, Vercel, dates des domaines | ✅ | ✅ |
+| Render, Supabase, Neon, Cloudflare, Namecheap, Contabo | | ✅ |
+| Tout autre service, ajouté à la main | ✅ | ✅ |
+
+## Installer la version locale
 
 Il faut [Node.js](https://nodejs.org) version 20.19 ou plus sur la branche 20, sinon 22.12 ou plus. Télécharge le dépôt, ouvre un terminal dans son dossier, puis :
 
