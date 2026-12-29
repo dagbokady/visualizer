@@ -1,18 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
 import { daysUntil, dueDate, dueLabel, formatDate, formatTotals, isoDay, missingPrice, money, monthlyLabel, monthlyTotals, parseProjects, type Project } from './model'
-import { Download, Network, Plug, Upload } from 'lucide-react'
+import { Download, House, Network, Plug, Upload } from 'lucide-react'
 import ConnectDialog from './ConnectDialog'
 import GitHubDialog from './GitHubDialog'
 import Header, { Menu } from './Header'
+import Mini from './Mini'
 import Overview from './Overview'
+import Privacy from './Privacy'
 import ProjectView from './ProjectView'
 import ServiceIcon from './ServiceIcon'
-import { exampleProject } from './example'
+import Start from './Start'
 import { ON_SITE, SOURCE_CODE } from './site'
 import { serialize, useProjects } from './store'
 
 const currentId = () => decodeURIComponent(location.hash.replace(/^#\/?/, ''))
 const open = (id: string) => { location.hash = id ? `/${encodeURIComponent(id)}` : '/' }
+const showLanding = () => { location.hash = 'accueil' }
 
 export default function App() {
   const store = useProjects()
@@ -57,16 +60,15 @@ function Home({ store, setNotice }: { store: ReturnType<typeof useProjects>; set
   const services = projects.flatMap((p) => p.services)
   const totals = monthlyTotals(services)
   const missing = missingPrice(services)
-  const due = projects
+  const dated = projects
     .flatMap((p) => p.services.filter((s) => dueDate(s)).map((s) => ({ p, s, days: daysUntil(dueDate(s), today) })))
-    .filter((d) => d.days <= 30).sort((a, b) => a.days - b.days)
+    .sort((a, b) => a.days - b.days)
+  const due = dated.filter((d) => d.days <= 30)
+  const next = dated[0]
+  const incomplete = projects.find((p) => missingPrice(p.services) > 0)
 
-  const create = () => {
-    if (!name.trim()) return
-    const p: Project = { id: crypto.randomUUID(), name: name.trim(), url: '', services: [], links: [] }
-    store.change((all) => [...all, p])
-    open(p.id)
-  }
+  const add = (p: Project) => { store.change((all) => [...all, p]); open(p.id) }
+  const create = (title: string) => { if (title.trim()) add({ id: crypto.randomUUID(), name: title.trim(), url: '', services: [], links: [] }) }
   const exportFile = () => {
     const url = URL.createObjectURL(new Blob([serialize(projects)], { type: 'application/json' }))
     const a = Object.assign(document.createElement('a'), { href: url, download: `visualizer-${today}.json` })
@@ -85,7 +87,8 @@ function Home({ store, setNotice }: { store: ReturnType<typeof useProjects>; set
 
   return (
     <>
-      <Header title={<h1>Visualizer</h1>}>
+      <Header title={<h1>Visualizer</h1>} onHome={showLanding} homeLabel="Page de présentation">
+        <button onClick={showLanding} aria-label="Présentation"><House size={18} aria-hidden="true" /><span>Présentation</span></button>
         {projects.length > 0 && <button onClick={() => open('vue')} aria-label="Vue d’ensemble"><Network size={18} aria-hidden="true" /><span>Vue d’ensemble</span></button>}
         <button onClick={() => setConnect(true)} aria-label="Connexions"><Plug size={18} aria-hidden="true" /><span>Connexions</span></button>
         <Menu>
@@ -96,11 +99,21 @@ function Home({ store, setNotice }: { store: ReturnType<typeof useProjects>; set
       </Header>
     <main className="home">
 
+      {!projects.length && <Start onGithub={() => setGithub(true)} onConnect={() => setConnect(true)} onCreate={create} onExample={add} />}
+
       {projects.length > 0 && (
-        <section className="total">
-          <p>À payer par mois, tous projets confondus</p>
-          <strong>{missing > 0 && !Object.keys(totals).length ? 'Prix à renseigner' : formatTotals(totals)}</strong>
-          <p>{Object.keys(totals).length > 0 && `Soit ${formatTotals(totals, 12)} par an. `}{missing > 0 && `${missing} prix manquant${missing > 1 ? 's' : ''}, non compté${missing > 1 ? 's' : ''} dans le total.`}</p>
+        <section className="summary" aria-label="Résumé">
+          <div className="total">
+            <p>À payer par mois</p>
+            <strong>{missing > 0 && !Object.keys(totals).length ? 'À renseigner' : formatTotals(totals)}</strong>
+            <p>{Object.keys(totals).length > 0 ? `Soit ${formatTotals(totals, 12)} par an` : 'Tous projets confondus'}</p>
+          </div>
+          {next ? (
+            <button onClick={() => open(next.p.id)}><span>Prochaine échéance</span><b>{next.s.name || next.s.provider || next.s.kind}</b><span className={next.days < 0 ? 'late' : ''}>{formatDate(dueDate(next.s))}, {dueLabel(next.days)}</span></button>
+          ) : <div><span>Prochaine échéance</span><b>Aucune date</b><span>Ajoute une date de renouvellement à un service.</span></div>}
+          {incomplete ? (
+            <button onClick={() => open(incomplete.id)}><span>Prix à compléter</span><b>{missing} service{missing > 1 ? 's' : ''}</b><span>Non compté{missing > 1 ? 's' : ''} dans le total. Commencer par {incomplete.name}</span></button>
+          ) : <div><span>Prix à compléter</span><b>Tout est rempli</b><span>Le total compte tous tes services.</span></div>}
         </section>
       )}
 
@@ -119,36 +132,35 @@ function Home({ store, setNotice }: { store: ReturnType<typeof useProjects>; set
         </section>
       )}
 
-      <section>
-        <h2>Projets</h2>
-        {!projects.length && <p className="hint">Ajoute ton premier projet, puis indique où chaque partie est déployée, son prix et sa date de renouvellement.</p>}
-        <form className="add" onSubmit={(e) => { e.preventDefault(); create() }}>
-          <input aria-label="Nom du projet" placeholder="Nom du projet" value={name} onChange={(e) => setName(e.target.value)} />
-          <button className="primary" disabled={!name.trim()}>Ajouter le projet</button>
-          <button type="button" onClick={() => setGithub(true)}>Importer depuis GitHub</button>
-          {!projects.length && <button type="button" onClick={() => { const p = exampleProject(); store.change((all) => [...all, p]); open(p.id) }}>Voir un exemple</button>}
-        </form>
+      {projects.length > 0 && <section>
+        <div className="projects-head">
+          <h2>Projets <small>{projects.length}</small></h2>
+          <form className="add" onSubmit={(e) => { e.preventDefault(); create(name) }}>
+            <input aria-label="Nom du projet" placeholder="Nom du nouveau projet" value={name} onChange={(e) => setName(e.target.value)} />
+            <button className="primary" disabled={!name.trim()}>Ajouter</button>
+            <button type="button" onClick={() => setGithub(true)}>Importer depuis GitHub</button>
+          </form>
+        </div>
         <ul className="projects">
           {projects.map((p) => {
             const providers = [...new Set(p.services.map((s) => s.provider).filter(Boolean))]
             return (
               <li key={p.id}><button onClick={() => open(p.id)}>
+                <Mini project={p} />
                 <b>{p.name}</b>
-                {p.services.length > 0 && <div className="logos">{[...new Map(p.services.map((s) => [s.provider.trim().toLowerCase() || s.kind, s])).values()].slice(0, 7).map((s) => <ServiceIcon key={s.id} provider={s.provider} kind={s.kind} size={22} />)}</div>}
                 <span>{providers.join(', ') || (p.services.length ? 'Services à préciser' : 'Aucun service')}</span>
                 <em>{monthlyLabel(p.services)}</em>
               </button></li>
             )
           })}
         </ul>
-      </section>
+      </section>}
       {connect && <ConnectDialog onGithub={() => { setConnect(false); setGithub(true) }} projects={projects} onClose={() => setConnect(false)} onApply={(next, n) => { store.changeWithUndo(`${n} élément${n > 1 ? 's' : ''} mis à jour`, () => next); setConnect(false) }} />}
       {github && <GitHubDialog projects={projects} onClose={() => setGithub(false)} onCreate={(p) => { if (projects.some((x) => x.id === p.id)) store.changeWithUndo(`« ${p.name} » complété`, (all) => all.map((x) => (x.id === p.id ? p : x))); else store.change((all) => [...all, p]); setGithub(false); open(p.id) }} />}
       {ON_SITE && (
         <footer className="about">
           <details><summary>Confidentialité</summary>
-            <p>Tes projets et tes clés restent dans ce navigateur : ce site n’a ni compte, ni base de données, ni mesure d’audience. Une clé part uniquement vers le service concerné, GitHub ou Vercel. Le nom d’un domaine est envoyé aux registres publics pour lire sa date d’expiration.</p>
-            <p>L’hébergeur du site reçoit, comme pour toute page web, ton adresse IP. Pour tout effacer, supprime les données de ce site dans ton navigateur. Pense à exporter tes projets avant.</p>
+            <Privacy />
           </details>
           <a href={SOURCE_CODE} target="_blank" rel="noreferrer">Code source et version à lancer chez toi</a>
         </footer>

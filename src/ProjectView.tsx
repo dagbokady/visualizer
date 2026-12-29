@@ -9,6 +9,7 @@ import EdgeDots from './EdgeDots'
 import IsoScene, { type IsoItem } from './IsoScene'
 import { CURRENCIES, CYCLES, KINDS, daysUntil, dueDate, dueLabel, formatDate, isoDay, money, monthlyLabel, nextRenewal, safeUrl, type Cycle, type Currency, type Kind, type Project, type Service } from './model'
 import ServiceIcon from './ServiceIcon'
+import Shape2D from './Shape'
 import ViewToggle, { useViewMode } from './ViewToggle'
 
 const PROVIDERS = ['Vercel', 'Netlify', 'Render', 'Railway', 'Fly.io', 'Cloudflare', 'Neon', 'Supabase', 'Firebase', 'MongoDB Atlas', 'AWS', 'Google Cloud', 'Azure', 'Oracle Cloud', 'DigitalOcean', 'Scaleway', 'Alibaba Cloud', 'Akamai (Linode)', 'Vultr', 'Hetzner', 'OVHcloud', 'Hostinger', 'Namecheap', 'Contabo', 'Anthropic', 'OpenAI', 'Resend', 'Brevo', 'Mailjet', 'Stripe']
@@ -24,7 +25,7 @@ function ServiceCard({ data: { service: s, today }, selected }: NodeProps<Servic
     <div className={`node${selected ? ' selected' : ''}`}>
       <Handle id="l" type="target" position={Position.Left} />
       <Handle id="t" className="quiet" type="target" position={Position.Top} />
-      <div className="node-head"><ServiceIcon provider={s.provider} kind={s.kind} size={28} /><div><b>{s.name || 'Sans nom'}</b><span>{s.provider || 'Hébergeur à préciser'}</span><small>{s.kind}</small></div></div>
+      <div className="node-head"><Shape2D provider={s.provider} kind={s.kind} /><div><b>{s.name || 'Sans nom'}</b><span>{s.provider || 'Hébergeur à préciser'}</span><small>{s.kind}</small></div></div>
       <footer>
         <span>{priceLabel(s)}</span>
         {days !== null && <span className={days < 0 ? 'late' : days <= 7 ? 'soon' : ''}>{days <= 30 ? `${s.cycle === 'free' ? 'Fin de l’offre' : 'Renouvellement'} ${dueLabel(days)}` : `${s.cycle === 'free' ? 'Jusqu’au' : 'Le'} ${formatDate(dueDate(s))}`}</span>}
@@ -49,7 +50,7 @@ export const baseNode = (b: Base, i: number, box: { x0: number; y0: number; x1: 
   const sizes = data.domains.map((d) => (d.title.length + d.detail.length) * 7 + 40), pad = 32 + i * 32
   const width = Math.max(box.x1 - box.x0 + pad * 2, Math.max(...sizes) + 40), rows = Math.ceil((b.provider.length * 9 + 70 + sizes.reduce((t, w) => t + w, 0)) / (width - 40))
   const head = (22 + rows * 40) * (i + 1)
-  return { id: `base:${b.key}`, type: 'base', position: { x: (box.x0 + box.x1 - width) / 2, y: box.y0 - pad - head + 32 }, width, height: box.y1 - box.y0 + pad * 2 + head - 32, zIndex: -2 - i, draggable: false, selectable: false, focusable: false, data: { provider: b.provider, ...data } }
+  return { id: `base:${b.key}`, type: 'base', position: { x: (box.x0 + box.x1 - width) / 2, y: box.y0 - pad - head + 32 }, width, height: box.y1 - box.y0 + pad * 2 + head - 32, zIndex: -4 - i, draggable: false, selectable: false, focusable: false, data: { provider: b.provider, ...data } }
 }
 const nodeTypes = { service: ServiceCard, zone: ZoneCard, base: BaseCard }
 
@@ -61,7 +62,7 @@ function zonesOf(services: Service[]): ZoneNode[] {
     if (g.length < 2) return []
     const x0 = Math.min(...g.map((s) => s.x)) - 16, x1 = Math.max(...g.map((s) => s.x)) + 246, y0 = Math.min(...g.map((s) => s.y)) - 40, y1 = Math.max(...g.map((s) => s.y)) + 156
     if (services.some((s) => !g.includes(s) && s.x + 230 > x0 && s.x < x1 && s.y + 130 > y0 && s.y < y1)) return []
-    return [{ id: `zone:${k}`, type: 'zone' as const, position: { x: x0, y: y0 }, width: x1 - x0, height: y1 - y0, zIndex: -1, draggable: false, selectable: false, focusable: false, data: { provider: g[0].provider } }]
+    return [{ id: `zone:${k}`, type: 'zone' as const, position: { x: x0, y: y0 }, width: x1 - x0, height: y1 - y0, zIndex: -3, draggable: false, selectable: false, focusable: false, data: { provider: g[0].provider } }]
   })
 }
 

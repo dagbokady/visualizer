@@ -1,12 +1,11 @@
 import { Ellipsis } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
 
-/** La même barre sur toutes les pages : le logo ramène à l'accueil, puis le titre, puis les actions. */
-export default function Header({ title, onHome, children }: { title: ReactNode; onHome?(): void; children?: ReactNode }) {
+/** La même barre sur toutes les pages : le logo ramène à la page au-dessus, puis le titre, puis les actions. */
+export default function Header({ title, onHome, homeLabel = 'Tous les projets', children }: { title: ReactNode; onHome(): void; homeLabel?: string; children?: ReactNode }) {
   return (
     <header className="top">
-      {onHome ? <button className="brand" onClick={onHome} aria-label="Tous les projets" title="Tous les projets"><img src="/icon.svg" alt="" width="28" height="28" /></button>
-        : <span className="brand"><img src="/icon.svg" alt="" width="28" height="28" /></span>}
+      <button className="brand" onClick={onHome} aria-label={homeLabel} title={homeLabel}><img src="/icon.svg" alt="" width="28" height="28" /></button>
       <div className="top-title">{title}</div>
       <div className="top-actions">{children}</div>
     </header>

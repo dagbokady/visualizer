@@ -1,12 +1,15 @@
 import { useEffect, useRef } from 'react'
 
-export interface Track { x: number; y: number; scale: number; routes: number[][]; /** Nombre de points par lien. Fixe, il évite les sauts quand le tracé change pendant une rotation. */ counts?: number[] }
-const SPEED = 70
-export const GAP = 110
+export interface Track { x: number; y: number; scale: number; routes: number[][] }
+/** Le tube, du contour vers l'intérieur : largeur, couleur. */
+const TUBE: [number, string][] = [[21, '#b9c5ec'], [18.5, '#f1f4ff']]
+const STEP = 13, SPEED = 32
+/** Suite de 0 et de 1 sans motif visible, toujours la même pour un rang donné. */
+const bit = (i: number) => (Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1 > 0.5 ? '1' : '0')
 
 /**
- * Points qui avancent le long des liens. Un seul petit calque est redessiné à chaque image :
- * animer le SVG obligeait le navigateur à repeindre tout le schéma. `read` donne les tracés du moment, en x, y, x, y…
+ * Des tubes clairs où circulent des 0 et des 1. Un seul calque est redessiné à chaque image : animer le SVG
+ * obligeait le navigateur à repeindre tout le schéma. `read` donne les tracés du moment, en x, y, x, y…
  */
 export default function FlowDots({ read }: { read(): Track }) {
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -14,43 +17,49 @@ export default function FlowDots({ read }: { read(): Track }) {
   latest.current = read
   useEffect(() => {
     const el = canvas.current!, ctx = el.getContext('2d')
-    if (!ctx || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (!ctx) return
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
     const color = getComputedStyle(el).color
-    const lengths = new WeakMap<number[], number[]>()
-    const measure = (r: number[]) => {
-      let l = lengths.get(r)
-      if (!l) { l = [0]; for (let i = 2; i < r.length; i += 2) l.push(l.at(-1)! + Math.hypot(r[i] - r[i - 2], r[i + 1] - r[i - 1])); lengths.set(r, l) }
-      return l
+    const trace = (routes: number[][], lift = 0) => {
+      ctx.beginPath()
+      for (const r of routes) for (let i = 0; i < r.length; i += 2) { if (i) ctx.lineTo(r[i], r[i + 1] + lift); else ctx.moveTo(r[i], r[i + 1] + lift) }
     }
-    let w = 0, h = 0, frame = 0, before = 0
-    const phases: number[] = []
+    let w = 0, h = 0, frame = 0, before = 0, shift = 0
     const dpr = Math.min(devicePixelRatio || 1, 2)
     const watch = new ResizeObserver(() => { w = el.clientWidth; h = el.clientHeight; el.width = w * dpr; el.height = h * dpr })
     watch.observe(el)
     const draw = (now: number) => {
       frame = requestAnimationFrame(draw)
-      const dt = Math.min((now - before) / 1000, 0.1)
+      if (!calm) shift += (Math.min((now - before) / 1000, 0.1) * SPEED) / STEP
       before = now
-      const { x, y, scale, routes, counts } = latest.current()
+      const { x, y, scale, routes } = latest.current()
       ctx.setTransform(1, 0, 0, 1, 0, 0)
       ctx.clearRect(0, 0, el.width, el.height)
       ctx.setTransform(dpr * scale, 0, 0, dpr * scale, x * dpr, y * dpr)
-      ctx.fillStyle = color
-      ctx.beginPath()
-      for (const [j, r] of routes.entries()) {
-        const l = measure(r), total = l.at(-1)!
-        // Au moins un point par lien, et un nombre entier pour que la boucle soit sans saut.
-        const n = counts?.[j] ?? Math.max(1, Math.round(total / GAP)), step = total / n
-        // On avance depuis la position précédente : recalculer depuis l'horloge ferait sauter les points.
-        const phase = phases[j] = ((phases[j] ?? 0) + (dt * SPEED) / (step || 1)) % 1
-        for (let k = 0, i = 1; k < n; k++) {
-          const at = (phase + k) * step
-          while (i < l.length - 1 && l[i] < at) i++
-          const t = (at - l[i - 1]) / (l[i] - l[i - 1] || 1), px = r[i * 2 - 2] + (r[i * 2] - r[i * 2 - 2]) * t, py = r[i * 2 - 1] + (r[i * 2 + 1] - r[i * 2 - 1]) * t
-          ctx.moveTo(px + 4.5, py); ctx.arc(px, py, 4.5, 0, 7)
+      ctx.lineCap = ctx.lineJoin = 'round'
+      // Tous les contours d'abord : des tubes qui partent du même service forment un seul conduit.
+      trace(routes)
+      for (const [width, style] of TUBE) { ctx.lineWidth = width; ctx.strokeStyle = style; ctx.stroke() }
+      trace(routes, -5.5); ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke()
+
+      ctx.font = "600 12px ui-monospace, 'SF Mono', Menlo, Consolas, monospace"
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = color
+      const moved = Math.floor(shift), rest = (shift - moved) * STEP, drawn: number[] = []
+      for (const r of routes) {
+        let done = 0, k = 0
+        for (let i = 2; i < r.length; i += 2) {
+          const dx = r[i] - r[i - 2], dy = r[i + 1] - r[i - 1], len = Math.hypot(dx, dy)
+          for (let at = k * STEP + rest; at <= done + len; at = ++k * STEP + rest) {
+            const px = r[i - 2] + (dx * (at - done)) / (len || 1), py = r[i - 1] + (dy * (at - done)) / (len || 1)
+            // Là où des tubes se rejoignent ou se croisent, un seul chiffre à la fois, sinon ils se superposent.
+            let free = true
+            for (let d = 0; d < drawn.length && free; d += 2) free = Math.abs(drawn[d] - px) > 8 || Math.abs(drawn[d + 1] - py) > 10
+            // Debout : un chiffre couché le long du tube se lit mal.
+            if (free) { drawn.push(px, py); ctx.fillText(bit(k - moved), px, py + 0.5) }
+          }
+          done += len
         }
       }
-      ctx.fill()
     }
     frame = requestAnimationFrame(draw)
     return () => { cancelAnimationFrame(frame); watch.disconnect() }

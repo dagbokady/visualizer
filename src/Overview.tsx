@@ -9,7 +9,7 @@ import IsoScene, { type IsoItem } from './IsoScene'
 import { FLAT, around, layout, splitBases } from './layout'
 import { monthlyLabel, type Project, type Service } from './model'
 import { BaseCard, ZoneCard, baseNode, priceLabel, type BaseNode, type ZoneNode } from './ProjectView'
-import ServiceIcon from './ServiceIcon'
+import Shape2D from './Shape'
 import ViewToggle, { useViewMode } from './ViewToggle'
 
 interface Block { id: string; service: Service; project: Project }
@@ -27,7 +27,7 @@ function OverviewCard({ data: { block: b }, selected }: NodeProps<Card>) {
     <div className={`node${selected ? ' selected' : ''}`}>
       <Handle id="l" type="target" position={Position.Left} isConnectable={false} />
       <Handle id="t" className="quiet" type="target" position={Position.Top} isConnectable={false} />
-      <div className="node-head"><ServiceIcon provider={b.service.provider} kind={b.service.kind} size={28} /><div><b>{title(b.service)}</b><span>{b.project.name}</span></div></div>
+      <div className="node-head"><Shape2D provider={b.service.provider} kind={b.service.kind} /><div><b>{title(b.service)}</b><span>{b.project.name}</span></div></div>
       <footer><span>{priceLabel(b.service)}</span></footer>
       <Handle id="r" type="source" position={Position.Right} isConnectable={false} />
       <Handle id="b" className="quiet" type="source" position={Position.Bottom} isConnectable={false} />
@@ -58,7 +58,7 @@ export default function Overview({ projects, onBack, onOpen }: { projects: Proje
   // On garde le nœud existant : React Flow y range ses mesures.
   useEffect(() => setNodes((old) => [
     ...plan.zones.map((z): ZoneNode => ({
-      id: `zone:${z.key}`, type: 'zone', position: { x: z.x0, y: z.y0 - 32 }, width: z.x1 - z.x0, height: z.y1 - z.y0 + 32, zIndex: -1, draggable: false, selectable: false, focusable: false,
+      id: `zone:${z.key}`, type: 'zone', position: { x: z.x0, y: z.y0 - 32 }, width: z.x1 - z.x0, height: z.y1 - z.y0 + 32, zIndex: -3, draggable: false, selectable: false, focusable: false,
       hidden: !!lit && !z.ids.some((i) => lit.has(i)), data: { provider: blocks.find((b) => b.id === z.ids[0])!.service.provider },
     })),
     ...bases.flatMap((b, i) => {

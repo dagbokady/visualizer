@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { dueDate, parseProjects, type Project, type Service } from './model'
 import { addKey, dropKey, loadKeys } from './keys'
 import { readRender, readVercel } from './providers'
+import { isSite, showsLanding } from './site'
 import { applyAll, baseDomain, findProject, foldTwins, type Resource } from './sync'
 
 const S = (o: Partial<Service>): Service => ({ id: o.name ?? 'x', name: '', kind: 'API', provider: '', url: '', price: null, currency: 'USD', cycle: 'monthly', renewsOn: '', anchorDay: null, x: 0, y: 0, ...o })
@@ -104,4 +105,12 @@ it('garde une clé par compte, sans perdre l’ancienne', () => {
   dropKey('render', 'ancienne')
   expect(loadKeys('render')).toEqual(['nouvelle'])
   expect(localStorage.getItem('visualizer:render')).toBe(null)
+})
+it('reconnaît le site en ligne à son adresse', () => {
+  expect(['localhost', '127.0.0.1', '[::1]'].map(isSite)).toEqual([false, false, false])
+  expect(['visualizer.exemple.workers.dev', 'exemple.com', 'localhost.exemple.com'].map(isSite)).toEqual([true, true, true])
+})
+it('ouvre la vitrine ou l’application selon l’adresse', () => {
+  expect(['', '#questions', '#/', '#/vue'].map((h) => showsLanding(h, true))).toEqual([true, true, false, false])
+  expect(['', '#accueil', '#/', '#/vue'].map((h) => showsLanding(h, false))).toEqual([false, true, false, false])
 })

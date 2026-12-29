@@ -1,14 +1,15 @@
 import { RotateCcw, RotateCw } from 'lucide-react'
 import { memo, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
-import FlowDots, { GAP } from './FlowDots'
+import FlowDots from './FlowDots'
 import { flowThrough, touched, type FlowLink } from './flow'
 import { around, layout, splitBases } from './layout'
 import type { Kind } from './model'
 import ServiceIcon from './ServiceIcon'
+import { Shape3D, shapeHeight } from './Shape'
 
 export interface IsoItem { id: string; title: string; subtitle: string; meta: string; alert?: boolean; provider: string; kind: Kind | 'Projet'; lane?: string }
 
-const HALF = 52, HEIGHT = 26, LIFT = 16, FLOOR = 10, PLINTH = 14
+const HALF = 52, HEIGHT = 8, LIFT = 16, FLOOR = 10, PLINTH = 14
 const SIZE = { cellX: 200, cellY: 200, gapX: 90, gapY: 40, pad: 14, solo: true }
 /** Hauteur gardée libre en bas pour les boutons. */
 const TOOLS = 64
@@ -61,16 +62,16 @@ function Slab({ cam, x0, y0, x1, y1, z, h, className, blue }: { cam: Camera; x0:
 
 interface BlockProps { item: IsoItem; cam: Camera; x: number; y: number; z: number; active: boolean; onSelect(): void }
 function Block({ item, cam, x, y, z, active, onSelect }: BlockProps) {
-  const c = cam.at(x, y, z + HEIGHT)
+  const c = cam.at(x, y, z + HEIGHT + shapeHeight(item.kind))
   return (
     <g className={`iso-block${active ? ' active' : ''}`} role="button" tabIndex={0} aria-pressed={active} aria-label={[item.title, item.subtitle, item.provider, item.meta].filter(Boolean).join(', ')}
       onClick={onSelect} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect() } }}>
       <polygon className="iso-shadow" points={pts([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => cam.at(x + a * HALF * 1.12, y + b * HALF * 1.12, z)))} />
       <g className="iso-body" style={{ transform: active ? `translateY(-${LIFT}px)` : undefined }}>
         <Slab cam={cam} x0={x - HALF} x1={x + HALF} y0={y - HALF} y1={y + HALF} z={z} h={HEIGHT} className="iso-top" blue={active} />
+        <Shape3D cam={cam} kind={item.kind} x={x} y={y} z={z + HEIGHT} />
         {/* Debout, pas couché sur la face : un logo déformé ne se reconnaît plus. */}
-        <ellipse className="iso-spot" cx={c.X} cy={c.Y + 8} rx="24" ry="9" />
-        <ServiceIcon provider={item.provider} kind={item.kind} size={48} x={c.X - 24} y={c.Y - 48} />
+        {item.provider && <><circle className="iso-badge" cx={c.X} cy={c.Y - 20} r="21" /><ServiceIcon provider={item.provider} kind={item.kind} size={26} x={c.X - 13} y={c.Y - 33} /></>}
       </g>
     </g>
   )
@@ -89,7 +90,7 @@ function Label({ item, cam, x, y, z, tight, onSelect }: Omit<BlockProps, 'active
 }
 
 export default memo(IsoScene)
-function IsoScene({ items: all, links: allLinks, selected, onSelect }: { items: IsoItem[]; links: FlowLink[]; selected: string | null; onSelect(id: string | null): void }) {
+function IsoScene({ items: all, links: allLinks, selected, onSelect, embedded = false }: { items: IsoItem[]; links: FlowLink[]; selected: string | null; onSelect(id: string | null): void; /** Posé dans une page : la molette et le glissement vertical font défiler la page. */ embedded?: boolean }) {
   const { bases, rest: items } = useMemo(() => splitBases(all), [all])
   const links = useMemo(() => { const under = new Set(bases.flatMap((b) => b.ids)); return under.size ? allLinks.filter((l) => !under.has(l.from) && !under.has(l.to)) : allLinks }, [allLinks, bases])
   const box = useRef<HTMLDivElement>(null)
@@ -133,7 +134,7 @@ function IsoScene({ items: all, links: allLinks, selected, onSelect }: { items: 
     watch.observe(el)
     // React pose un écouteur « passif » sur la molette : il faut le nôtre pour empêcher la page de défiler.
     const wheel = (e: WheelEvent) => { e.preventDefault(); soon((v) => ({ ...v, zoom: Math.min(4, Math.max(0.4, v.zoom * Math.exp(-e.deltaY * 0.002))) })) }
-    el.addEventListener('wheel', wheel, { passive: false })
+    if (!embedded) el.addEventListener('wheel', wheel, { passive: false })
     return () => { still(); cancelAnimationFrame(frame_.current); frame_.current = 0; watch.disconnect(); el.removeEventListener('wheel', wheel) }
   }, [])
 
@@ -201,12 +202,11 @@ function IsoScene({ items: all, links: allLinks, selected, onSelect }: { items: 
     const side = Math.sign(b.x - a.x) * (HALF + 24), back = a.y - HALF - 28
     const route = hidden ? [a, { x: a.x + side, y: a.y }, { x: a.x + side, y: back }, { x: b.x - side, y: back }, { x: b.x - side, y: b.y }, b] : Math.abs(a.x - b.x) < 1 || Math.abs(a.y - b.y) < 1 ? [a, b] : [a, { x: bend, y: a.y }, { x: bend, y: b.y }, b]
     if (!order.has(l.id)) return []
-    const length = route.slice(1).reduce((t, q, i) => t + Math.hypot(q.x - route[i].x, q.y - route[i].y), 0)
     const line = soften(route).map((q) => cam.at(q.x, q.y, FLOOR))
-    return [{ id: l.id, d: `M${line.map((q) => `${q.X.toFixed(1)} ${q.Y.toFixed(1)}`).join('L')}`, line: line.flatMap((q) => [q.X, q.Y]), count: Math.max(1, Math.round(length / GAP)) }]
+    return [{ id: l.id, d: `M${line.map((q) => `${q.X.toFixed(1)} ${q.Y.toFixed(1)}`).join('L')}`, line: line.flatMap((q) => [q.X, q.Y]) }]
   })
 
-  const track = { x: -left * scale, y: -top * scale, scale, routes: paths.map((p) => p.line), counts: paths.map((p) => p.count) }
+  const track = { x: -left * scale, y: -top * scale, scale, routes: paths.map((p) => p.line) }
 
   const down = (e: PointerEvent) => { if (!(e.target as Element).closest('button')) { still(); drag.current = { x: e.clientX, y: e.clientY, moved: false, at: e.timeStamp, speed: 0 } } }
   const move = (e: PointerEvent) => {
@@ -238,7 +238,7 @@ function IsoScene({ items: all, links: allLinks, selected, onSelect }: { items: 
   const moved = view.zoom !== 1 || view.dx !== 0 || view.dy !== 0 || view.yaw !== START.yaw || view.tilt !== START.tilt
 
   return (
-    <div className="iso" ref={box} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null }}>
+    <div className={embedded ? 'iso embedded' : 'iso'} ref={box} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null }}>
       <svg viewBox={`${left} ${top} ${w} ${h}`} width={size.w} height={size.h} aria-hidden="true">
         {[...held].reverse().map((b) => <g key={b.key} className="iso-zone"><Slab cam={cam} x0={b.x0} x1={b.x1} y0={b.y0} y1={b.y1} z={b.z - PLINTH} h={PLINTH} className="iso-base" /></g>)}
         {plan.zones.filter((z) => z.ids.some(shown)).map((z) => {

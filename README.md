@@ -11,7 +11,7 @@ npm install
 npm run dev
 ```
 
-Ouvre ensuite http://localhost:5188. Aucun compte ni fichier de configuration n'est nécessaire.
+Ouvre ensuite http://localhost:5188 (la page de présentation est à http://localhost:5188/#accueil). Aucun compte ni fichier de configuration n'est nécessaire.
 
 ## Commandes
 
